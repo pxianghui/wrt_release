@@ -1,6 +1,9 @@
 name: Build WRT
 run-name: Build - ${{ inputs.model }}
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -161,11 +164,46 @@ jobs:
           du -sh ./action_build/.ccache 2>/dev/null || true
           du -sh ./action_build/staging_dir 2>/dev/null || true
           du -sh ./firmware 2>/dev/null || true
-          echo "Firmware file count: $(ls -1 ./firmware 2>/dev/null | wc -l)"
+          echo "Firmware file count: $(find ./firmware -maxdepth 1 -type f | wc -l)"
           echo "===================================================="
+
+      - name: Prepare Release Assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -d '' -t firmware_files < <(
+            find ./firmware -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z
+          )
+
+          if (( ${#firmware_files[@]} == 0 )); then
+            echo "::error::No firmware files found in ./firmware"
+            exit 1
+          fi
+
+          sha256sum -- "${firmware_files[@]}" > ./firmware/SHA256SUMS.txt
+          echo "Prepared ${#firmware_files[@]} firmware files and SHA256SUMS.txt"
+          ls -lh ./firmware
 
       - name: Upload Firmware
         uses: actions/upload-artifact@v7.0.1
         with:
           name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
           path: ./firmware/*.*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3.0.1
+        with:
+          tag_name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
+          name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
+          files: |
+            ./firmware/*.*
+          fail_on_unmatched_files: true
+          body: |
+            OpenWrt firmware build published automatically.
+
+            - Device: ${{ inputs.model }}
+            - Build time (Asia/Shanghai): ${{ env.BUILD_DATE }}
+            - Source commit: ${{ github.sha }}
+            - Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
