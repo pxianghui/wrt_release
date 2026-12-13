@@ -118,6 +118,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 - 所有设备默认包含 `proxy`。
 - IPQ60xx / IPQ807x 设备默认额外包含 `nss`（LiBwrt 纯 NSS）或 `nssppe`（VIKINGYFY ImmortalWrt 有线 PPE + 无线 NSS）。
+- 京东云 IPQ60xx 的 ImmortalWrt 和 LiBwrt 配置默认额外包含 `re_ss_01_custom`，启用 OpenClash、dufs、Cloudflare Tunnel、Samba4、磁盘挂载、Docker / Dockerman、Docker CLI 独立包及 `shadow-useradd`。
 - 具备 USB 接口的设备默认包含 `usb`（包含 USB 驱动、工具、外置文件系统及挂载包，以及磁盘/共享管理包）。
 - 具备 eMMC 存储的设备默认包含 `emmc`（包含 `luci-app-emmc-health`、`luci-app-quickfile` 及共享磁盘/共享管理包；外置文件系统挂载包仅显式维护在 `usb.config`）。
 - 只有已显式选择 Dockerman 或明确适合运行 Docker 的设备默认包含 `docker_deps`，用于预置手动安装 Docker 所需的运行依赖，避免 NAND 空间紧张或无 USB 设备被默认加入 Docker 依赖。
@@ -144,7 +145,7 @@ HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不�
 - `wrt_core/update.sh`：源码更新、feeds 调整、软件包同步和补丁应用主流程。
 - `wrt_core/ci/`：GitHub Actions 环境初始化与预克隆入口。
 - `wrt_core/compilecfg/`：设备构建元信息 `.ini`。
-- `wrt_core/deconfig/`：设备配置；`common/` 统一保存共享基础配置（`compile_base.config`）及可组合配置片段（`usb`、`emmc`、`nss`、`nssppe`、`docker_deps`、`proxy`）。
+- `wrt_core/deconfig/`：设备配置；`common/` 统一保存共享基础配置（`compile_base.config`）及可组合配置片段（`usb`、`emmc`、`nss`、`nssppe`、`docker_deps`、`proxy`、`re_ss_01_custom`）。
 - `wrt_core/modules/`：按源码同步、目标平台、feed 包、LuCI、服务和 Netfilter 分类的函数模块；`lib/` 提供共享辅助函数。`update.sh` 保持显式阶段顺序，配置钩子分别在 `make defconfig` 前后执行。
 - `wrt_core/patches/`：应用到上游源码的补丁文件。
 - `wrt_core/files/`：运行时文件，分为 `uci-defaults/`、`init.d/`、`sbin/`、`pbr/` 和 `misc/`。
