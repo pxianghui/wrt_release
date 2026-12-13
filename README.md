@@ -108,6 +108,8 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 不同设备会使用不同上游源码，例如 `VIKINGYFY/immortalwrt`、`immortalwrt/immortalwrt`、`LiBwrt/openwrt-6.x`、`padavanonly/immortalwrt-mt798x` 或本仓库维护的特定分支。`BUILD_TARGET_SDK` 未配置时，容器构建默认使用 `immortalwrt/sdk:openwrt-25.12`。
 
+LuCI 主题当前统一使用 Vantage：`wrt_core/deconfig/common/compile_base.config` 显式启用 `luci-theme-vantage` 和 `luci-app-vantage`；源码同步阶段会更新 Vantage 主题与 Dashboard，并清理其他主题目录。若要更换主题，需要同时调整主题同步、依赖替换和配置选择逻辑。
+
 构建时会按顺序组合配置：
 
 1. `wrt_core/deconfig/common/compile_base.config`（始终生效，不可作为 fragment 名传入或移除）
