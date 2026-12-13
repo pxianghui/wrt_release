@@ -7,7 +7,7 @@ verify_custom_feed_installed_paths() {
     # install_feeds 后必须存在的 custom_feed 包路径。
     local required_package_dirs=(
         luci-app-homeproxy tcping luci-app-adguardhome luci-app-mosdns luci-app-netwiz v2ray-geodata luci-app-easytier
-        luci-app-passwall nikki luci-app-nikki mihomo-meta luci-app-emmc-health
+        luci-app-passwall nikki luci-app-nikki mihomo-meta luci-app-emmc-health luci-app-vnt2cli
     )
     local missing_package_dirs=()
 
