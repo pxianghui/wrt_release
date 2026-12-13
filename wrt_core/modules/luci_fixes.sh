@@ -30,7 +30,7 @@ update_vantage() {
 
     echo "正在更新 Vantage 主题和 dashboard..."
 
-    if ! git_retry clone --depth 1 "$repo_url" "$tmp_dir"; then
+    if ! git_retry clone --depth 1 --single-branch --branch main "$repo_url" "$tmp_dir"; then
         echo "错误：从 $repo_url 克隆 Vantage 仓库失败" >&2
         rm -rf "$tmp_dir"
         exit 1
