@@ -1,0 +1,74 @@
+name: Build customized FFmpeg IPKs for RE-SS-01
+run-name: FFmpeg IPKs - RE-SS-01
+
+on:
+  push:
+    branches: [ffmpeg-merge-ipk]
+    paths:
+      - 'build_ffmpeg.sh'
+      - 'wrt_core/ci/verify_ffmpeg_ipks.py'
+      - 'tests/test_ffmpeg_ipks.py'
+      - 'FFMPEG_BUILD.md'
+      - '.github/workflows/build_ffmpeg.yml'
+      - 'wrt_core/compilecfg/jdcloud_ipq60xx_immwrt.ini'
+      - 'wrt_core/deconfig/**'
+      - 'wrt_core/modules/**'
+      - 'wrt_core/update.sh'
+      - 'build.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ffmpeg:
+    name: Build FFmpeg for aarch64_cortex-a53
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.0
+
+      - name: Install build environment
+        run: sudo bash wrt_core/ci/setup_ci_environment.sh
+
+      - name: Prepare upstream source cache key and source tree
+        run: ./wrt_core/ci/pre_clone_action.sh jdcloud_ipq60xx_immwrt
+
+      - name: Cache host tools and target toolchain
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ./action_build/.ccache
+            ./action_build/staging_dir/host
+            ./action_build/staging_dir/toolchain-*
+          key: openwrt-ffmpeg-${{ runner.os }}-${{ hashFiles('repo_flag') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            openwrt-ffmpeg-${{ runner.os }}-${{ hashFiles('repo_flag') }}-
+
+      - name: Refresh restored toolchain stamps
+        run: |
+          for dir in ./action_build/staging_dir/{host,toolchain-*}/stamp; do
+            if [ -d "$dir" ]; then
+              find "$dir" -type f -exec touch {} +
+            fi
+          done
+
+      - name: Validate build scripts and IPK verifier
+        run: |
+          bash -n ./build_ffmpeg.sh
+          python3 -m py_compile wrt_core/ci/verify_ffmpeg_ipks.py tests/test_ffmpeg_ipks.py
+          python3 -m unittest discover -s tests -p 'test_ffmpeg_ipks.py' -v
+
+      - name: Build standalone FFmpeg package bundle
+        run: |
+          chmod +x ./build_ffmpeg.sh
+          ./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
+
+      - name: Upload verified FFmpeg packages
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: ffmpeg-jdcloud-ipq60xx-aarch64-cortex-a53
+          path: ffmpeg-packages/jdcloud_ipq60xx_immwrt/*
+          if-no-files-found: error
+          retention-days: 30
