@@ -68,13 +68,29 @@ if [[ -z "$BACKUP_CONFIG" ]]; then
 fi
 
 cd "$BUILD_ROOT"
-CONFIG_TOOL="$BUILD_ROOT/scripts/config"
-[[ -x "$CONFIG_TOOL" ]] || { echo "Missing executable scripts/config" >&2; exit 1; }
+# OpenWrt/ImmortalWrt 的 scripts/config 是 Kconfig 源码目录，
+# 实际解析器为 scripts/config/conf；它不支持 Linux scripts/config 的
+# --enable/--disable 命令行接口，因此先精确更新 .config，再执行 defconfig。
+[[ -x "$BUILD_ROOT/scripts/config/conf" ]] || {
+    echo "Missing Kconfig parser: $BUILD_ROOT/scripts/config/conf" >&2
+    exit 1
+}
+set_kconfig_symbol() {
+    local symbol="$1"
+    local state="$2"
+    sed -i -E \
+        "/^CONFIG_${symbol}=.*/d; /^# CONFIG_${symbol} is not set$/d" .config
+    if [[ "$state" == "y" ]]; then
+        printf 'CONFIG_%s=y\\n' "$symbol" >> .config
+    else
+        printf '# CONFIG_%s is not set\\n' "$symbol" >> .config
+    fi
+}
 for symbol in PACKAGE_ffmpeg PACKAGE_ffprobe PACKAGE_libffmpeg PACKAGE_libopus PACKAGE_lame-lib FFMPEG_PROGRAMS FFMPEG_LIBOPUS FFMPEG_LAME FFMPEG_TLS_NONE FFMPEG_OPTIMIZE_SIZE FFMPEG_ICONV FFMPEG_BZLIB; do
-    "$CONFIG_TOOL" --enable "$symbol"
+    set_kconfig_symbol "$symbol" y
 done
 for symbol in PACKAGE_alsa-lib PACKAGE_kmod-sound-core PACKAGE_libffmpeg-mini FFMPEG_GPL FFMPEG_VERSION3 FFMPEG_NONFREE FFMPEG_LIBDRM FFMPEG_V4L2_M2M FFMPEG_V4L2_REQUEST FFMPEG_LIBV4L2 FFMPEG_TLS_GNUTLS FFMPEG_TLS_OPENSSL FFMPEG_LZMA FFMPEG_LIBVORBIS FFMPEG_LIBVPX FFMPEG_LIBWEBP FFMPEG_LIBSPEEX FFMPEG_LIBXML2 FFMPEG_SHINE FFMPEG_LIBX264 FFMPEG_FDK_AAC FFMPEG_SELECT_COMPONENTS; do
-    "$CONFIG_TOOL" --disable "$symbol"
+    set_kconfig_symbol "$symbol" n
 done
 make defconfig
 for expected in CONFIG_PACKAGE_ffmpeg=y CONFIG_PACKAGE_ffprobe=y CONFIG_PACKAGE_libffmpeg=y CONFIG_PACKAGE_libopus=y CONFIG_PACKAGE_lame-lib=y CONFIG_FFMPEG_PROGRAMS=y CONFIG_FFMPEG_LIBOPUS=y CONFIG_FFMPEG_LAME=y CONFIG_FFMPEG_TLS_NONE=y CONFIG_FFMPEG_OPTIMIZE_SIZE=y CONFIG_FFMPEG_BZLIB=y; do
