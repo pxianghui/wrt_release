@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd -P)"
-DEVICE="$1"
-if [[ -z "$DEVICE" ]]; then DEVICE="jdcloud_ipq60xx_immwrt"; fi
+DEVICE="${1:-jdcloud_ipq60xx_immwrt}"
 EXPECTED_ARCH="aarch64_cortex-a53"
 if [[ "$DEVICE" != "jdcloud_ipq60xx_immwrt" ]]; then
     echo "Only jdcloud_ipq60xx_immwrt (RE-SS-01 / IPQ60xx) is supported." >&2
@@ -41,7 +40,8 @@ trap 'exit 143' TERM
 
 FFMPEG_MAKEFILE="$BUILD_ROOT/package/feeds/packages/ffmpeg/Makefile"
 NEEDS_PREPARE=0
-if [[ ! -f "$FFMPEG_MAKEFILE" ]] ||
+if [[ ! -f "$BUILD_ROOT/.config" ]] ||
+   [[ ! -f "$FFMPEG_MAKEFILE" ]] ||
    ! grep -q -- '--disable-alsa' "$FFMPEG_MAKEFILE" ||
    grep -Eq '(^|[[:space:]])\+alsa-lib([[:space:]]|$)' "$FFMPEG_MAKEFILE"; then
     NEEDS_PREPARE=1
@@ -90,8 +90,7 @@ echo "Disabled: ALSA, SDL, DRM, V4L2, GPL/nonfree, FFmpeg TLS, kernel modules"
 for package in ffmpeg ffprobe libffmpeg libopus lame-lib; do
     find "$BUILD_ROOT/bin/packages" -type f -name "$package"_*.ipk -delete 2>/dev/null || true
 done
-JOBS="$JOBS"
-if [[ -z "$JOBS" ]]; then JOBS="$(nproc)"; fi
+JOBS="${JOBS:-$(nproc)}"
 make package/feeds/packages/ffmpeg/compile -j"$JOBS" V=s
 
 OUTPUT_DIR="$REPO_ROOT/ffmpeg-packages/$DEVICE"
