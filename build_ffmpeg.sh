@@ -107,6 +107,57 @@ for package in ffmpeg ffprobe libffmpeg libopus lame-lib; do
     find "$BUILD_ROOT/bin/packages" -type f -name "$package"_*.ipk -delete 2>/dev/null || true
 done
 JOBS="${JOBS:-$(nproc)}"
+# Build and install the target toolchain explicitly before packaging. This
+# prevents a partially restored or merely stamped toolchain from producing
+# packages with missing runtime libraries such as libgcc_s.so.
+make toolchain/install -j"$JOBS" V=s
+TOOLCHAIN_LIBGCC="$(find "$BUILD_ROOT/staging_dir" -type f -o -type l | grep -E '/libgcc_s\\.so([.][0-9]+)*
+
+OUTPUT_DIR="$REPO_ROOT/ffmpeg-packages/$DEVICE"
+rm -rf "$OUTPUT_DIR"
+mkdir -p "$OUTPUT_DIR"
+for package in ffmpeg ffprobe libffmpeg libopus lame-lib; do
+    MATCH_COUNT="$(find "$BUILD_ROOT/bin/packages" -type f -name "$package"_*.ipk | wc -l)"
+    if [[ "$MATCH_COUNT" -ne 1 ]]; then
+        echo "Expected exactly one $package IPK; found $MATCH_COUNT." >&2
+        find "$BUILD_ROOT/bin/packages" -type f -name "$package"_*.ipk >&2 || true
+        exit 1
+    fi
+    MATCH="$(find "$BUILD_ROOT/bin/packages" -type f -name "$package"_*.ipk -print -quit)"
+    cp -f "$MATCH" "$OUTPUT_DIR/"
+done
+python3 "$REPO_ROOT/wrt_core/ci/verify_ffmpeg_ipks.py" --dir "$OUTPUT_DIR" --arch "$EXPECTED_ARCH"
+UPSTREAM_COMMIT="$(git -C "$BUILD_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+FEED_COMMIT="$(git -C "$BUILD_ROOT/feeds/packages" rev-parse HEAD 2>/dev/null || echo unknown)"
+FFMPEG_VERSION="$(awk -F= '$1 ~ /^PKG_VERSION:?$/ { print $2; exit }' "$FFMPEG_MAKEFILE")"
+{
+    echo "# RE-SS-01 custom FFmpeg build"
+    echo
+    echo "- Device: $DEVICE"
+    echo "- Target: qualcommax/ipq60xx"
+    echo "- Architecture: $EXPECTED_ARCH"
+    echo "- Upstream commit: $UPSTREAM_COMMIT"
+    echo "- packages feed commit: $FEED_COMMIT"
+    echo "- FFmpeg source version: $FFMPEG_VERSION"
+    echo "- Output: standalone IPKs; not added to default firmware config"
+    echo
+    echo "Native container formats and stream-copy remux are retained."
+    echo "Native AAC, libopus and LAME encoders are included for optional audio extraction."
+    echo "ALSA, SDL, DRM, V4L2, capture devices, FFmpeg TLS, GPL/nonfree libraries and kernel modules are disabled."
+    echo "Runtime dependencies are checked for ALSA/libasound and kmod packages."
+    echo
+    echo "SHA256:"
+    (cd "$OUTPUT_DIR" && sha256sum ./*.ipk)
+} > "$OUTPUT_DIR/BUILD_INFO.md"
+
+echo "Custom FFmpeg IPKs are ready in: $OUTPUT_DIR"
+ls -lh "$OUTPUT_DIR"
+ | head -n 1 || true)"
+if [[ -z "$TOOLCHAIN_LIBGCC" ]]; then
+    echo "Target toolchain is incomplete: libgcc_s.so was not installed." >&2
+    exit 1
+fi
+echo "Target runtime toolchain ready: $TOOLCHAIN_LIBGCC"
 make package/feeds/packages/ffmpeg/compile -j"$JOBS" V=s
 
 OUTPUT_DIR="$REPO_ROOT/ffmpeg-packages/$DEVICE"
