@@ -55,21 +55,10 @@ jobs:
       - name: Cache host tools and target toolchain
         uses: actions/cache@v6.1.0
         with:
-          path: |
-            ./action_build/.ccache
-            ./action_build/staging_dir/host
-            ./action_build/staging_dir/toolchain-*
+          path: ./action_build/.ccache
           key: openwrt-ffmpeg-${{ runner.os }}-${{ hashFiles('repo_flag') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             openwrt-ffmpeg-${{ runner.os }}-${{ hashFiles('repo_flag') }}-
-
-      - name: Refresh restored toolchain stamps
-        run: |
-          for dir in ./action_build/staging_dir/{host,toolchain-*}/stamp; do
-            if [ -d "$dir" ]; then
-              find "$dir" -type f -exec touch {} +
-            fi
-          done
 
       - name: Validate build scripts and IPK verifier
         run: |
