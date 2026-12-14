@@ -176,7 +176,7 @@ uci commit fwx
 本仓库提供独立的 RE-SS-01 FFmpeg IPK 构建入口，不需要把 FFmpeg 加入固件默认安装清单，也不需要完整重编固件：
 
 ~~~bash
-./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
+bash ./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
 ~~~
 
 该构建目标为 qualcommax/ipq60xx 的 aarch64_cortex-a53 架构，产出 ffmpeg、ffprobe、libffmpeg、libopus 和 lame-lib 五个独立 IPK。构建配置关闭 ALSA、SDL、DRM、V4L2、FFmpeg TLS 和内核模块，并校验 IPK 架构及直接运行依赖。
