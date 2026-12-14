@@ -87,3 +87,7 @@ ffmpeg -hide_banner -demuxers 2>/dev/null | grep -E 'matroska|mov'
 ~~~
 
 然后回到 yt-dlp LuCI 页面，用支持分离音视频流的网站进行短视频测试，确认任务成功合并。再做一项音频提取测试，分别验证 MP3 和 Opus 输出。
+
+### 自动构建触发说明
+
+独立构建工作流已注册在仓库默认分支 `main`，并处于启用状态。向本功能 PR（`ffmpeg-merge-ipk`）推送涉及本构建脚本、校验器或本文档的提交时，会触发 GitHub Actions 的 PR 构建检查；也可以在 Actions 页面手动运行该工作流。该工作流只生成 RE-SS-01 的独立 IPK，不会编译或发布整机固件。
