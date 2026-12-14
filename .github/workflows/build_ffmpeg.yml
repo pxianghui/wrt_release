@@ -15,7 +15,24 @@ on:
       - 'wrt_core/modules/**'
       - 'wrt_core/update.sh'
       - 'build.sh'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'build_ffmpeg.sh'
+      - 'wrt_core/ci/verify_ffmpeg_ipks.py'
+      - 'tests/test_ffmpeg_ipks.py'
+      - 'FFMPEG_BUILD.md'
+      - '.github/workflows/build_ffmpeg.yml'
+      - 'wrt_core/compilecfg/jdcloud_ipq60xx_immwrt.ini'
+      - 'wrt_core/deconfig/**'
+      - 'wrt_core/modules/**'
+      - 'wrt_core/update.sh'
+      - 'build.sh'
   workflow_dispatch:
+
+concurrency:
+  group: custom-ffmpeg-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
