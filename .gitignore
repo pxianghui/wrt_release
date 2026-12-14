@@ -35,3 +35,4 @@ wrt_core/deconfig/test.config
 .sisyphus/
 AGENTS.md
 .omo/
+ffmpeg-packages/
