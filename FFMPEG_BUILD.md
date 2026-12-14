@@ -19,7 +19,7 @@
 | libopus | Opus 编码支持 |
 | lame-lib | MP3 编码支持 |
 
-FFmpeg 保留上游完整原生容器和编解码组件集，以支持 yt-dlp 对分离音视频流进行无重新编码的合并/重新封装，并保留 MP4、WebM、Matroska 等常用容器能力。提供原生 AAC、Opus 和 MP3 音频编码选项。
+FFmpeg 保留上游完整原生容器和编解码组件集，以支持 yt-dlp 对分离音视频流进行无重新编码的合并/重新封装，并保留 MP4、WebM、Matroska 等常用容器能力。提供原生 AAC、Opus 和 MP3 音频编码选项，并保留 BZip2 压缩 Matroska 轨道读取支持（依赖 libbz2）。
 
 该配置关闭 ALSA、SDL、DRM、V4L2、采集/输出设备、FFmpeg TLS，以及 GPL/nonfree 外部编码库；不选择 kmod。yt-dlp 本身负责 HTTPS 下载，FFmpeg 只处理本地媒体文件，因此 FFmpeg 不需要 TLS。
 
@@ -28,7 +28,7 @@ FFmpeg 保留上游完整原生容器和编解码组件集，以支持 yt-dlp �
 在 wrt_release 仓库根目录运行：
 
 ~~~bash
-./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
+bash ./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
 ~~~
 
 脚本使用设备 INI 中的源码地址、分支和 BUILD_DIR。若源码树或 packages feed 中的 FFmpeg 配方尚未准备好，会通过仓库正常的 build.sh debug 流程准备源码和 feeds；debug 流程不会完整编译固件。
