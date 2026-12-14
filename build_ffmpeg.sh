@@ -109,7 +109,7 @@ done
 python3 "$REPO_ROOT/wrt_core/ci/verify_ffmpeg_ipks.py" --dir "$OUTPUT_DIR" --arch "$EXPECTED_ARCH"
 UPSTREAM_COMMIT="$(git -C "$BUILD_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
 FEED_COMMIT="$(git -C "$BUILD_ROOT/feeds/packages" rev-parse HEAD 2>/dev/null || echo unknown)"
-FFMPEG_VERSION="$(awk -F:= '$1 == "PKG_VERSION" { print $2; exit }' "$FFMPEG_MAKEFILE")"
+FFMPEG_VERSION="$(awk -F= '$1 ~ /^PKG_VERSION:?$/ { print $2; exit }' "$FFMPEG_MAKEFILE")"
 {
     echo "# RE-SS-01 custom FFmpeg build"
     echo
