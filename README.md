@@ -170,3 +170,15 @@ uci commit fwx
 ```
 
 命令执行完成后，OAF 即完成首次初始化并启动。
+
+## 10. RE-SS-01 定制 FFmpeg 独立编译
+
+本仓库提供独立的 RE-SS-01 FFmpeg IPK 构建入口，不需要把 FFmpeg 加入固件默认安装清单，也不需要完整重编固件：
+
+~~~bash
+./build_ffmpeg.sh jdcloud_ipq60xx_immwrt
+~~~
+
+该构建目标为 qualcommax/ipq60xx 的 aarch64_cortex-a53 架构，产出 ffmpeg、ffprobe、libffmpeg、libopus 和 lame-lib 五个独立 IPK。构建配置关闭 ALSA、SDL、DRM、V4L2、FFmpeg TLS 和内核模块，并校验 IPK 架构及直接运行依赖。
+
+构建和安装说明见仓库根目录的 FFMPEG_BUILD.md。GitHub Actions 也提供独立的 “Build customized FFmpeg IPKs for RE-SS-01” 工作流。
