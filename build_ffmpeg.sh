@@ -81,9 +81,9 @@ set_kconfig_symbol() {
     sed -i -E \
         "/^CONFIG_${symbol}=.*/d; /^# CONFIG_${symbol} is not set$/d" .config
     if [[ "$state" == "y" ]]; then
-        printf 'CONFIG_%s=y\\n' "$symbol" >> .config
+        printf 'CONFIG_%s=y\n' "$symbol" >> .config
     else
-        printf '# CONFIG_%s is not set\\n' "$symbol" >> .config
+        printf '# CONFIG_%s is not set\n' "$symbol" >> .config
     fi
 }
 for symbol in PACKAGE_ffmpeg PACKAGE_ffprobe PACKAGE_libffmpeg PACKAGE_libopus PACKAGE_lame-lib FFMPEG_PROGRAMS FFMPEG_LIBOPUS FFMPEG_LAME FFMPEG_TLS_NONE FFMPEG_OPTIMIZE_SIZE FFMPEG_ICONV FFMPEG_BZLIB; do
