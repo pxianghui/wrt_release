@@ -71,6 +71,11 @@ def verify(directory: Path, expected_arch: str) -> list:
         arch = fields.get("Architecture", "")
         if arch != expected_arch:
             raise ValueError(f"{ipk.name}: Architecture={arch!r}, expected {expected_arch!r}")
+        if name == "libffmpeg" and fields.get("Provides", "").strip():
+            raise ValueError(
+                "libffmpeg must not declare virtual Provides aliases; they can collide "
+                "with real packages in the firmware feeds"
+            )
         deps = dependencies(fields)
         forbidden = [dep for dep in deps if FORBIDDEN.match(dep)]
         if forbidden:
@@ -80,6 +85,7 @@ def verify(directory: Path, expected_arch: str) -> list:
             "version": fields.get("Version", ""),
             "architecture": arch,
             "depends": deps,
+            "provides": fields.get("Provides", "").split(),
         }
 
     missing = [name for name in REQUIRED if name not in records]
@@ -112,7 +118,7 @@ def main() -> int:
     for row in rows:
         print(f"{row['file']}: version={row['version']} arch={row['architecture']} "
               f"depends=[{', '.join(row['depends'])}]")
-    print("No direct ALSA, libasound or kmod dependencies were found.")
+    print("No conflicting libffmpeg virtual Provides, direct ALSA, libasound or kmod dependencies were found.")
     return 0
 
 
