@@ -57,7 +57,7 @@ ffmpeg-packages/jdcloud_ipq60xx_immwrt/
 2. 所有 IPK 的 Architecture 均为 aarch64_cortex-a53。
 3. ffmpeg 和 ffprobe 依赖 libffmpeg。
 4. libffmpeg 声明依赖 libopus 和 lame-lib。
-5. 所有五个 IPK 的直接运行依赖中均不允许出现 alsa-lib、libasound 或任何 kmod 包。
+5. `libffmpeg` 不声明 `Provides` 虚拟包别名，避免与固件 feeds 中同名真实包冲突（尤其是 `libffmpeg-full`）。构建前会自动清理上游旧别名，构建后再次校验。\n6. 所有五个 IPK 的直接运行依赖中均不允许出现 alsa-lib、libasound 或任何 kmod 包。
 
 上述校验检查的是 IPK 控制文件中声明的直接依赖；安装前仍应让设备当前软件源解析完整依赖关系，不要使用 --force-depends。
 
