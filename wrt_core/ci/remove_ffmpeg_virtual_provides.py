@@ -6,10 +6,8 @@ import argparse
 import re
 from pathlib import Path
 
-PACKAGE_BLOCK = re.compile(
-    r"(?ms)^define Package/libffmpeg\\n(.*?)^endef\\s*$"
-)
-PROVIDES_LINE = re.compile(r"(?m)^[ \\t]*PROVIDES\\s*:?=.*(?:\\n|$)")
+PACKAGE_BLOCK = re.compile(r"(?ms)^define Package/libffmpeg\n(.*?)^endef\s*$")
+PROVIDES_LINE = re.compile(r"(?m)^[ \t]*PROVIDES\s*:?=.*(?:\n|$)")
 LEGACY_ALIASES = {"libffmpeg-mini", "libffmpeg-full", "libffmpeg-audio-dec"}
 
 
@@ -23,7 +21,7 @@ def remove_legacy_provides(recipe_path: Path) -> bool:
     block = match.group(1)
     provides = list(PROVIDES_LINE.finditer(block))
     if not provides:
-        if re.search(r"(?m)^\\s*PROVIDES\\s*:?=", block):
+        if re.search(r"(?m)^\s*PROVIDES\s*:=", block):
             raise RuntimeError("Unrecognized libffmpeg PROVIDES declaration")
         return False
     if len(provides) != 1:
@@ -49,7 +47,7 @@ def main() -> int:
     try:
         changed = remove_legacy_provides(args.makefile)
     except (OSError, RuntimeError) as exc:
-        parser.exit(1, f"FFmpeg package metadata preparation failed: {exc}\\n")
+        parser.exit(1, f"FFmpeg package metadata preparation failed: {exc}\n")
     print("Removed conflicting legacy libffmpeg virtual aliases." if changed
           else "No conflicting libffmpeg virtual aliases found.")
     return 0
