@@ -111,9 +111,9 @@ JOBS="${JOBS:-$(nproc)}"
 # prevents a partially restored or merely stamped toolchain from producing
 # packages with missing runtime libraries such as libgcc_s.so.
 make toolchain/install -j"$JOBS" V=s
-TOOLCHAIN_DIR="$(find "$BUILD_ROOT/staging_dir" -mindepth 1 -maxdepth 1 -type d -name "toolchain-\${EXPECTED_ARCH}_*" -print -quit)"
+TOOLCHAIN_DIR="$(find "$BUILD_ROOT/staging_dir" -mindepth 1 -maxdepth 1 -type d -name "toolchain-${EXPECTED_ARCH}_*" -print -quit)"
 if [[ -z "$TOOLCHAIN_DIR" ]]; then
-    echo "Target toolchain directory for \${EXPECTED_ARCH} was not found." >&2
+    echo "Target toolchain directory for ${EXPECTED_ARCH} was not found." >&2
     exit 1
 fi
 TOOLCHAIN_LIBGCC="$(find "$TOOLCHAIN_DIR" -type f -name 'libgcc_s.so*' -print -quit)"
