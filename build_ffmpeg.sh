@@ -70,6 +70,10 @@ FFMPEG_RECIPE_DIR="$(dirname "$(readlink -f "$FFMPEG_MAKEFILE")")"
 V4L2_DEINTERLACE_PATCH="$FFMPEG_RECIPE_DIR/patches/140-vf-deinterlace-v4l2m2m.patch"
 python3 "$REPO_ROOT/wrt_core/ci/disable_ffmpeg_v4l2_filter.py" \
     "$FFMPEG_MAKEFILE" "$V4L2_DEINTERLACE_PATCH"
+# The current packages feed exports legacy libffmpeg-* virtual aliases. In
+# particular libffmpeg-full collides with a real package in existing firmware
+# feeds and makes opkg pull unrelated dependencies (including ALSA).
+python3 "$REPO_ROOT/wrt_core/ci/remove_ffmpeg_virtual_provides.py" "$FFMPEG_MAKEFILE"
 if [[ -z "$BACKUP_CONFIG" ]]; then
     BACKUP_CONFIG="$(mktemp)"
     cp -p "$BUILD_ROOT/.config" "$BACKUP_CONFIG"
