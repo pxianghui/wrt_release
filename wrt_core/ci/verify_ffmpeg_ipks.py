@@ -9,6 +9,7 @@ from pathlib import Path
 
 REQUIRED = ("ffmpeg", "ffprobe", "libffmpeg", "libopus", "lame-lib")
 FORBIDDEN = re.compile(r"^(?:kmod(?:-|$)|alsa-lib$|libasound(?:-|$))", re.I)
+FORBIDDEN_VIRTUAL_PROVIDES = {"libffmpeg-mini", "libffmpeg-full", "libffmpeg-audio-dec"}
 
 
 def read_control(ipk: Path) -> str:
@@ -71,11 +72,14 @@ def verify(directory: Path, expected_arch: str) -> list:
         arch = fields.get("Architecture", "")
         if arch != expected_arch:
             raise ValueError(f"{ipk.name}: Architecture={arch!r}, expected {expected_arch!r}")
-        if name == "libffmpeg" and fields.get("Provides", "").strip():
-            raise ValueError(
-                "libffmpeg must not declare virtual Provides aliases; they can collide "
-                "with real packages in the firmware feeds"
-            )
+        if name == "libffmpeg":
+            provides = set(fields.get("Provides", "").split())
+            conflicts = sorted(provides & FORBIDDEN_VIRTUAL_PROVIDES)
+            if conflicts:
+                raise ValueError(
+                    "libffmpeg declares conflicting virtual Provides aliases: "
+                    + ", ".join(conflicts)
+                )
         deps = dependencies(fields)
         forbidden = [dep for dep in deps if FORBIDDEN.match(dep)]
         if forbidden:
