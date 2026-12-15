@@ -62,6 +62,14 @@ if grep -Eq '(^|[[:space:]])\+alsa-lib([[:space:]]|$)' "$FFMPEG_MAKEFILE"; then
     echo "The selected FFmpeg recipe still depends on alsa-lib; refusing to build." >&2
     exit 1
 fi
+
+# Recent packages feeds may carry an optional V4L2 deinterlacing filter patch.
+# The RE-SS-01 bundle intentionally disables DRM/V4L2, so disable that filter
+# too instead of adding libdrm headers or runtime dependencies.
+FFMPEG_RECIPE_DIR="$(dirname "$(readlink -f "$FFMPEG_MAKEFILE")")"
+V4L2_DEINTERLACE_PATCH="$FFMPEG_RECIPE_DIR/patches/140-vf-deinterlace-v4l2m2m.patch"
+python3 "$REPO_ROOT/wrt_core/ci/disable_ffmpeg_v4l2_filter.py" \
+    "$FFMPEG_MAKEFILE" "$V4L2_DEINTERLACE_PATCH"
 if [[ -z "$BACKUP_CONFIG" ]]; then
     BACKUP_CONFIG="$(mktemp)"
     cp -p "$BUILD_ROOT/.config" "$BACKUP_CONFIG"

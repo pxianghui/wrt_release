@@ -21,7 +21,7 @@
 
 FFmpeg 保留上游完整原生容器和编解码组件集，以支持 yt-dlp 对分离音视频流进行无重新编码的合并/重新封装，并保留 MP4、WebM、Matroska 等常用容器能力。提供原生 AAC、Opus 和 MP3 音频编码选项，并保留 BZip2 压缩 Matroska 轨道读取支持（依赖 libbz2）。
 
-该配置关闭 ALSA、SDL、DRM、V4L2、采集/输出设备、FFmpeg TLS，以及 GPL/nonfree 外部编码库；不选择 kmod。yt-dlp 本身负责 HTTPS 下载，FFmpeg 只处理本地媒体文件，因此 FFmpeg 不需要 TLS。
+该配置关闭 ALSA、SDL、DRM、V4L2、采集/输出设备、FFmpeg TLS，以及 GPL/nonfree 外部编码库；不选择 kmod。若 packages feed 带有额外的 `140-vf-deinterlace-v4l2m2m.patch`，构建脚本会在 FFmpeg 配方中追加 `--disable-filter=deinterlace_v4l2m2m`。该滤镜自身直接包含 `drm_fourcc.h`，与本项目明确关闭 DRM/V4L2 的轻量目标不兼容；禁用的是这个可选滤镜，不影响常见容器封装、stream-copy remux、AAC/Opus/MP3 音频能力。yt-dlp 本身负责 HTTPS 下载，FFmpeg 只处理本地媒体文件，因此 FFmpeg 不需要 TLS。
 
 ## 编译
 

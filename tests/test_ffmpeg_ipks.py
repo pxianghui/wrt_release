@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "wrt_core" / "ci"))
 from verify_ffmpeg_ipks import verify
+from disable_ffmpeg_v4l2_filter import ensure_filter_disabled
 
 
 def write_ipk(path: Path, package: str, depends: str = "",
@@ -36,6 +37,67 @@ def write_ipk(path: Path, package: str, depends: str = "",
             info = tarfile.TarInfo("./data.tar.gz")
             info.size = 0
             archive.addfile(info, io.BytesIO(b""))
+
+
+class FfmpegV4L2FilterTests(unittest.TestCase):
+    def test_disables_optional_filter_when_feed_patch_is_present(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            recipe = root / "Makefile"
+            patch = root / "patches" / "140-vf-deinterlace-v4l2m2m.patch"
+            patch.parent.mkdir()
+            recipe.write_text(
+                "FFMPEG_CONFIGURE:= --enable-shared\\n"
+                "define Build/Configure\\n"
+                "\\t( cd $(PKG_BUILD_DIR); $(FFMPEG_CONFIGURE) )\\n",
+                encoding="utf-8",
+            )
+            patch.write_text(
+                "OBJS-$(CONFIG_DEINTERLACE_V4L2M2M_FILTER) += vf_deinterlace_v4l2m2m.o\\n",
+                encoding="utf-8",
+            )
+
+            self.assertTrue(ensure_filter_disabled(recipe, patch))
+            content = recipe.read_text(encoding="utf-8")
+            option_at = content.index("--disable-filter=deinterlace_v4l2m2m")
+            configure_at = content.index("define Build/Configure")
+            self.assertLess(option_at, configure_at)
+            self.assertFalse(ensure_filter_disabled(recipe, patch))
+            self.assertEqual(content.count("--disable-filter=deinterlace_v4l2m2m"), 1)
+
+    def test_missing_feed_patch_is_a_noop(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            recipe = root / "Makefile"
+            recipe.write_text("define Build/Configure\\n", encoding="utf-8")
+            self.assertFalse(ensure_filter_disabled(recipe, root / "missing.patch"))
+            self.assertNotIn(
+                "--disable-filter=deinterlace_v4l2m2m",
+                recipe.read_text(encoding="utf-8"),
+            )
+
+    def test_rejects_unrecognized_feed_patch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            recipe = root / "Makefile"
+            patch = root / "patch"
+            recipe.write_text("define Build/Configure\\n", encoding="utf-8")
+            patch.write_text("unrelated patch\\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "component marker"):
+                ensure_filter_disabled(recipe, patch)
+
+    def test_rejects_missing_or_ambiguous_configure_marker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            recipe = root / "Makefile"
+            patch = root / "patch"
+            patch.write_text(
+                "OBJS-$(CONFIG_DEINTERLACE_V4L2M2M_FILTER) += filter.o\\n",
+                encoding="utf-8",
+            )
+            recipe.write_text("no configure block\\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "unique"):
+                ensure_filter_disabled(recipe, patch)
 
 
 class FfmpegIpkVerifierTests(unittest.TestCase):
