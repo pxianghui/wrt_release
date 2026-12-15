@@ -8,6 +8,7 @@ on:
       - 'build_ffmpeg.sh'
       - 'wrt_core/ci/verify_ffmpeg_ipks.py'
       - 'wrt_core/ci/disable_ffmpeg_v4l2_filter.py'
+      - 'wrt_core/ci/remove_ffmpeg_virtual_provides.py'
       - 'tests/test_ffmpeg_ipks.py'
       - 'FFMPEG_BUILD.md'
       - '.github/workflows/build_ffmpeg.yml'
@@ -64,7 +65,7 @@ jobs:
       - name: Validate build scripts and IPK verifier
         run: |
           bash -n ./build_ffmpeg.sh
-          python3 -m py_compile wrt_core/ci/verify_ffmpeg_ipks.py wrt_core/ci/disable_ffmpeg_v4l2_filter.py tests/test_ffmpeg_ipks.py
+          python3 -m py_compile wrt_core/ci/verify_ffmpeg_ipks.py wrt_core/ci/disable_ffmpeg_v4l2_filter.py wrt_core/ci/remove_ffmpeg_virtual_provides.py tests/test_ffmpeg_ipks.py
           python3 -m unittest discover -s tests -p 'test_ffmpeg_ipks.py' -v
 
       - name: Build standalone FFmpeg package bundle
