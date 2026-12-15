@@ -7,7 +7,6 @@ on:
     paths:
       - 'build_ffmpeg.sh'
       - 'wrt_core/ci/verify_ffmpeg_ipks.py'
-      - 'wrt_core/ci/remove_ffmpeg_virtual_provides.py'
       - 'wrt_core/ci/disable_ffmpeg_v4l2_filter.py'
       - 'wrt_core/ci/remove_ffmpeg_virtual_provides.py'
       - 'tests/test_ffmpeg_ipks.py'
@@ -23,6 +22,7 @@ on:
     paths:
       - 'build_ffmpeg.sh'
       - 'wrt_core/ci/verify_ffmpeg_ipks.py'
+      - 'wrt_core/ci/remove_ffmpeg_virtual_provides.py'
       - 'tests/test_ffmpeg_ipks.py'
       - 'FFMPEG_BUILD.md'
       - '.github/workflows/build_ffmpeg.yml'
