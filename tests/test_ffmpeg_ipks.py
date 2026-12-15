@@ -8,15 +8,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "wrt_core" / "ci"))
 from verify_ffmpeg_ipks import verify
 from disable_ffmpeg_v4l2_filter import ensure_filter_disabled
+from remove_ffmpeg_virtual_provides import remove_legacy_provides
 
 
 def write_ipk(path: Path, package: str, depends: str = "",
-              arch: str = "aarch64_cortex-a53") -> None:
+              arch: str = "aarch64_cortex-a53", provides: str = "") -> None:
     control = (
         f"Package: {package}\n"
         "Version: 9.1-r2\n"
         f"Architecture: {arch}\n"
         f"Depends: {depends}\n"
+        + (f"Provides: {provides}\n" if provides else "")
     ).encode()
     control_buffer = io.BytesIO()
     with tarfile.open(fileobj=control_buffer, mode="w:gz") as archive:
@@ -100,14 +102,45 @@ class FfmpegV4L2FilterTests(unittest.TestCase):
                 ensure_filter_disabled(recipe, patch)
 
 
+class FfmpegVirtualProvidesTests(unittest.TestCase):
+    def test_removes_legacy_aliases_only_from_libffmpeg_block(self):
+        with tempfile.TemporaryDirectory() as temp:
+            recipe = Path(temp) / "Makefile"
+            recipe.write_text(
+                "define Package/libffmpeg\n"
+                "  TITLE:=libraries\n"
+                "  PROVIDES:=libffmpeg-mini libffmpeg-full libffmpeg-audio-dec\n"
+                "endef\n"
+                "define Package/ffmpeg\n"
+                "  PROVIDES:=unrelated-name\n"
+                "endef\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(remove_legacy_provides(recipe))
+            result = recipe.read_text(encoding="utf-8")
+            self.assertNotIn("PROVIDES:=libffmpeg-mini", result)
+            self.assertIn("PROVIDES:=unrelated-name", result)
+            self.assertFalse(remove_legacy_provides(recipe))
+
+    def test_rejects_unexpected_alias(self):
+        with tempfile.TemporaryDirectory() as temp:
+            recipe = Path(temp) / "Makefile"
+            recipe.write_text(
+                "define Package/libffmpeg\n  PROVIDES:=unexpected-alias\nendef\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Unexpected"):
+                remove_legacy_provides(recipe)
+
+
 class FfmpegIpkVerifierTests(unittest.TestCase):
     def make_bundle(self, root: Path, bad_dependency: str = "",
-                    wrong_arch: str = "") -> None:
+                    wrong_arch: str = "", provides: str = "") -> None:
         write_ipk(root / "ffmpeg.ipk", "ffmpeg", "libffmpeg")
         write_ipk(root / "ffprobe.ipk", "ffprobe", "libffmpeg")
         write_ipk(root / "libffmpeg.ipk", "libffmpeg",
                   "libopus, lame-lib" + (", " + bad_dependency if bad_dependency else ""),
-                  wrong_arch or "aarch64_cortex-a53")
+                  wrong_arch or "aarch64_cortex-a53", provides)
         write_ipk(root / "libopus.ipk", "libopus")
         write_ipk(root / "lame-lib.ipk", "lame-lib")
 
@@ -118,6 +151,13 @@ class FfmpegIpkVerifierTests(unittest.TestCase):
             rows = verify(root, "aarch64_cortex-a53")
             self.assertEqual([row["file"].split(".")[0] for row in rows],
                              ["ffmpeg", "ffprobe", "libffmpeg", "libopus", "lame-lib"])
+
+    def test_rejects_virtual_provides_collision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_bundle(root, provides="libffmpeg-full")
+            with self.assertRaisesRegex(ValueError, "virtual Provides"):
+                verify(root, "aarch64_cortex-a53")
 
     def test_rejects_alsa_dependency(self):
         with tempfile.TemporaryDirectory() as temp:
