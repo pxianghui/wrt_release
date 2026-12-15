@@ -152,11 +152,18 @@ class FfmpegIpkVerifierTests(unittest.TestCase):
             self.assertEqual([row["file"].split(".")[0] for row in rows],
                              ["ffmpeg", "ffprobe", "libffmpeg", "libopus", "lame-lib"])
 
+    def test_allows_non_conflicting_virtual_provides(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_bundle(root, provides="libffmpeg-custom")
+            rows = verify(root, "aarch64_cortex-a53")
+            self.assertEqual(rows[2]["provides"], ["libffmpeg-custom"])
+
     def test_rejects_virtual_provides_collision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.make_bundle(root, provides="libffmpeg-full")
-            with self.assertRaisesRegex(ValueError, "virtual Provides"):
+            with self.assertRaisesRegex(ValueError, "conflicting virtual Provides"):
                 verify(root, "aarch64_cortex-a53")
 
     def test_rejects_alsa_dependency(self):
