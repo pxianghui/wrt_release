@@ -135,6 +135,12 @@ if [[ -z "$TOOLCHAIN_LIBGCC" || ! -s "$TOOLCHAIN_LIBGCC" ]]; then
 fi
 echo "Target runtime toolchain ready: $TOOLCHAIN_LIBGCC"
 
+# The feed recipe was modified to remove legacy Provides aliases.
+# Clean this package first so stale package metadata/stamps cannot leak
+# the old aliases into the newly generated IPK control archive.
+echo "Cleaning FFmpeg package build metadata before a fresh package build..."
+make package/feeds/packages/ffmpeg/clean V=s
+
 make package/feeds/packages/ffmpeg/compile -j"$JOBS" V=s
 
 OUTPUT_DIR="$REPO_ROOT/ffmpeg-packages/$DEVICE"
