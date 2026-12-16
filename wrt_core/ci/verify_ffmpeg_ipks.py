@@ -73,12 +73,11 @@ def verify(directory: Path, expected_arch: str) -> list:
         if arch != expected_arch:
             raise ValueError(f"{ipk.name}: Architecture={arch!r}, expected {expected_arch!r}")
         if name == "libffmpeg":
-            provides = set(fields.get("Provides", "").split())
-            conflicts = sorted(provides & FORBIDDEN_VIRTUAL_PROVIDES)
-            if conflicts:
+            provides = fields.get("Provides", "").split()
+            if provides:
                 raise ValueError(
-                    "libffmpeg declares conflicting virtual Provides aliases: "
-                    + ", ".join(conflicts)
+                    "libffmpeg must not declare virtual Provides aliases: "
+                    + ", ".join(provides)
                 )
         deps = dependencies(fields)
         forbidden = [dep for dep in deps if FORBIDDEN.match(dep)]
