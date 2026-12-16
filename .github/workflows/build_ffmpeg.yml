@@ -8,6 +8,7 @@ on:
       - 'build_ffmpeg.sh'
       - 'wrt_core/ci/verify_ffmpeg_ipks.py'
       - 'wrt_core/ci/disable_ffmpeg_v4l2_filter.py'
+      - 'wrt_core/ci/disable_ffmpeg_v4l2_filter.py'
       - 'wrt_core/ci/remove_ffmpeg_virtual_provides.py'
       - 'tests/test_ffmpeg_ipks.py'
       - 'FFMPEG_BUILD.md'
@@ -17,6 +18,8 @@ on:
       - 'wrt_core/modules/**'
       - 'wrt_core/update.sh'
       - 'build.sh'
+      - 'wrt_core/ci/pre_clone_action.sh'
+      - 'wrt_core/ci/setup_ci_environment.sh'
   pull_request:
     branches: [main]
     paths:
@@ -31,6 +34,8 @@ on:
       - 'wrt_core/modules/**'
       - 'wrt_core/update.sh'
       - 'build.sh'
+      - 'wrt_core/ci/pre_clone_action.sh'
+      - 'wrt_core/ci/setup_ci_environment.sh'
   workflow_dispatch:
 
 concurrency:
