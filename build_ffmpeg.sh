@@ -48,7 +48,7 @@ if [[ ! -f "$BUILD_ROOT/.config" ]] ||
 fi
 if (( NEEDS_PREPARE )); then
     echo "Preparing RE-SS-01 source and feeds in debug mode (no firmware build)..."
-    "$REPO_ROOT/build.sh" "$DEVICE" debug
+    SKIP_VANTAGE_UPDATE=1 "$REPO_ROOT/build.sh" "$DEVICE" debug
     resolve_build_root
     FFMPEG_MAKEFILE="$BUILD_ROOT/package/feeds/packages/ffmpeg/Makefile"
 fi
