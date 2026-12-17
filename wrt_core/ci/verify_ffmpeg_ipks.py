@@ -74,10 +74,17 @@ def verify(directory: Path, expected_arch: str) -> list:
             raise ValueError(f"{ipk.name}: Architecture={arch!r}, expected {expected_arch!r}")
         if name == "libffmpeg":
             provides = fields.get("Provides", "").split()
-            if provides:
+            # The current OpenWrt packages feed emits libffmpeg-any as its
+            # generic default-variant capability. It is not one of the
+            # conflicting legacy aliases (mini/full/audio-dec) that this
+            # standalone bundle removes. Reject every other virtual alias.
+            unexpected = set(provides) - {"libffmpeg-any"}
+            forbidden = set(provides) & FORBIDDEN_VIRTUAL_PROVIDES
+            if unexpected or forbidden:
+                aliases = sorted(unexpected | forbidden)
                 raise ValueError(
-                    "libffmpeg must not declare virtual Provides aliases: "
-                    + ", ".join(provides)
+                    "libffmpeg declares conflicting virtual Provides aliases: "
+                    + ", ".join(aliases)
                 )
         deps = dependencies(fields)
         forbidden = [dep for dep in deps if FORBIDDEN.match(dep)]
