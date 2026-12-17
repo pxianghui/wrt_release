@@ -152,12 +152,19 @@ class FfmpegIpkVerifierTests(unittest.TestCase):
             self.assertEqual([row["file"].split(".")[0] for row in rows],
                              ["ffmpeg", "ffprobe", "libffmpeg", "libopus", "lame-lib"])
 
-    def test_rejects_any_virtual_provides_alias(self):
-        for alias in ("libffmpeg-full", "libffmpeg-audio-dec", "libffmpeg-custom"):
+    def test_accepts_generic_default_variant_alias(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_bundle(root, provides="libffmpeg-any")
+            rows = verify(root, "aarch64_cortex-a53")
+            self.assertEqual(rows[2]["provides"], ["libffmpeg-any"])
+
+    def test_rejects_conflicting_or_unknown_virtual_provides_aliases(self):
+        for alias in ("libffmpeg-mini", "libffmpeg-full", "libffmpeg-audio-dec", "libffmpeg-custom"):
             with self.subTest(alias=alias), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 self.make_bundle(root, provides=alias)
-                with self.assertRaisesRegex(ValueError, "must not declare virtual Provides aliases"):
+                with self.assertRaisesRegex(ValueError, "conflicting virtual Provides aliases"):
                     verify(root, "aarch64_cortex-a53")
 
     def test_rejects_alsa_dependency(self):
