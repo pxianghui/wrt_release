@@ -111,7 +111,13 @@ stage_pre_install_source_fixes() {
     update_dockerman
     set_nginx_default_config
     update_uwsgi_limit_as
-    update_vantage
+    # Standalone package builds do not consume the LuCI theme/dashboard.
+    # Allow callers to skip this unrelated upstream migration step.
+    if [[ "${SKIP_VANTAGE_UPDATE:-0}" == "1" ]]; then
+        echo "Skipping Vantage theme update (not required for standalone package build)."
+    else
+        update_vantage
+    fi
     update_nginx_ubus_module
     check_default_settings
     install_opkg_distfeeds
