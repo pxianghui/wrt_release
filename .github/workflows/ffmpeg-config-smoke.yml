@@ -63,6 +63,25 @@ jobs:
           ./scripts/feeds update packages
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/patch_ffmpeg_components.py" \
             ./feeds/packages/multimedia/ffmpeg
+          for flag in --enable-swresample --disable-avdevice --disable-avfilter --disable-swscale \
+                      --enable-bsf=aac_adtstoasc --enable-bsf=h264_mp4toannexb --enable-bsf=hevc_mp4toannexb; do
+            grep -Fq -- "$flag" ./feeds/packages/multimedia/ffmpeg/Makefile || {
+              echo "::error::FFmpeg recipe flag missing: $flag"
+              exit 1
+            }
+          done
+          if [[ "${{ matrix.recipe_generation }}" == "legacy" ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          makefile = Path("feeds/packages/multimedia/ffmpeg/Makefile").read_text()
+          dev = makefile.split("define Build/InstallDev/custom", 1)[1].split("endef", 1)[0]
+          runtime = makefile.split("define Package/libffmpeg-custom/install", 1)[1].split("endef", 1)[0]
+          custom_rules = dev + runtime
+          assert "libavdevice" not in custom_rules, "custom variant still stages libavdevice"
+          assert "libavfilter" not in custom_rules, "custom variant still stages libavfilter"
+          assert "libswresample" in custom_rules, "custom variant lost libswresample"
+          PY
+          fi
           ./scripts/feeds install -p packages -a -f
 
       - name: Resolve IPQ60xx and FFmpeg Kconfig only
@@ -87,7 +106,7 @@ jobs:
 
           case "${{ matrix.recipe_generation }}" in
             modern)
-              packages=(ffmpeg ffprobe libffmpeg libopus lame-lib)
+              packages=(ffmpeg ffprobe libffmpeg libopus lame-lib libbz2 zlib libatomic)
               options=(
                 CONFIG_FFMPEG_PROGRAMS=y
                 CONFIG_FFMPEG_SELECT_COMPONENTS=y
@@ -111,7 +130,7 @@ jobs:
               )
               ;;
             legacy)
-              packages=(ffmpeg-custom ffprobe-custom libffmpeg-custom libopus lame-lib)
+              packages=(ffmpeg-custom ffprobe-custom libffmpeg-custom libopus lame-lib libbz2 zlib libatomic)
               options=(
                 CONFIG_FFMPEG_CUSTOM_PROGRAMS=y
                 CONFIG_FFMPEG_CUSTOM_SELECT_libopus=y
