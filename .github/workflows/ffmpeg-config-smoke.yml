@@ -1,0 +1,93 @@
+name: FFmpeg Configuration Smoke Test
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "build.sh"
+      - "wrt_core/ci/patch_ffmpeg_components.py"
+      - "wrt_core/compilecfg/jdcloud_ipq60xx_*.ini"
+      - "wrt_core/deconfig/common/ffmpeg_*.config"
+      - "wrt_core/modules/ffmpeg.sh"
+      - "wrt_core/update.sh"
+      - ".github/workflows/ffmpeg-config-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
+  cancel-in-progress: true
+
+jobs:
+  config-smoke:
+    name: Kconfig only - ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - jdcloud_ipq60xx_immwrt
+          - jdcloud_ipq60xx_libwrt
+
+    steps:
+      - name: Checkout configuration repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Show runner disk space
+        run: |
+          df -hT
+          df -hi
+
+      - name: Install OpenWrt build dependencies
+        run: sudo bash wrt_core/ci/setup_ci_environment.sh
+
+      - name: Clone target source branch
+        run: bash wrt_core/ci/pre_clone_action.sh "${{ matrix.model }}"
+
+      - name: Run feed preparation and make defconfig only
+        run: |
+          set -euo pipefail
+          ./build.sh "${{ matrix.model }}" debug
+          test -s action_build/.config
+
+      - name: Verify resolved FFmpeg package and component selections
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONFIG=action_build/.config
+          case "${{ matrix.model }}" in
+            jdcloud_ipq60xx_immwrt)
+              packages=(ffmpeg ffprobe libffmpeg libopus lame-lib)
+              options=(CONFIG_FFMPEG_PROGRAMS=y CONFIG_FFMPEG_SELECT_COMPONENTS=y
+                CONFIG_FFMPEG_ENCODER_aac=y CONFIG_FFMPEG_ENCODER_flac=y
+                CONFIG_FFMPEG_MUXER_aac=y CONFIG_FFMPEG_MUXER_flac=y
+                CONFIG_FFMPEG_MUXER_wav=y CONFIG_FFMPEG_MUXER_matroska=y
+                CONFIG_FFMPEG_MUXER_webm=y CONFIG_FFMPEG_PROTOCOL_file=y)
+              ;;
+            jdcloud_ipq60xx_libwrt)
+              packages=(ffmpeg-custom ffprobe-custom libffmpeg-custom libopus lame-lib)
+              options=(CONFIG_FFMPEG_CUSTOM_PROGRAMS=y
+                CONFIG_FFMPEG_CUSTOM_ENCODER_aac=y CONFIG_FFMPEG_CUSTOM_ENCODER_flac=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_aac=y CONFIG_FFMPEG_CUSTOM_MUXER_flac=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_wav=y CONFIG_FFMPEG_CUSTOM_MUXER_matroska=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_webm=y CONFIG_FFMPEG_CUSTOM_PARSER_opus=y)
+              ;;
+          esac
+          for package in "${packages[@]}"; do
+            grep -Fxq "CONFIG_PACKAGE_${package}=y" "$CONFIG" || {
+              echo "::error::missing package selection: ${package}"
+              grep -E "^# CONFIG_PACKAGE_${package} is not set$|^CONFIG_PACKAGE_${package}=" "$CONFIG" || true
+              exit 1
+            }
+          done
+          for option in "${options[@]}"; do
+            grep -Fxq "$option" "$CONFIG" || {
+              echo "::error::missing FFmpeg option: $option"
+              grep -E "^# ${option%%=*} is not set$|^${option%%=*}=" "$CONFIG" || true
+              exit 1
+            }
+          done
+          echo "PASS: ${{ matrix.model }} resolved FFmpeg Kconfig correctly; no package compilation was started."
