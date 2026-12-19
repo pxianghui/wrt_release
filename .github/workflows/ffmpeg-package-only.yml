@@ -132,94 +132,26 @@ jobs:
           build_package_group ffmpeg \
             package/feeds/packages/ffmpeg/compile package/feeds/packages/ffmpeg/install
 
-      - name: Collect IPK sizes and runtime dependency metadata
+      - name: Audit the transitive FFmpeg runtime dependency closure
         env:
           FFMPEG_VARIANT: ${{ matrix.variant == 'immortalwrt-master' && 'modern' || 'legacy' }}
-          FFMPEG_PROFILE: ${{ matrix.variant }}
         run: |
           set -euo pipefail
           cd ./wrt
-          python3 - <<'PY'
-          from __future__ import annotations
-          import hashlib
-          import io
-          import os
-          import re
-          import shutil
-          import subprocess
-          import tarfile
-          from pathlib import Path
-
-          variant = os.environ["FFMPEG_VARIANT"]
-          profile = os.environ["FFMPEG_PROFILE"]
-          root = Path(os.environ["GITHUB_WORKSPACE"])
-          out = root / "artifacts" / profile
-          ipk_dir = out / "ipks"
-          controls = out / "control"
-          ipk_dir.mkdir(parents=True, exist_ok=True)
-          controls.mkdir(parents=True, exist_ok=True)
-
-          required = (
-              {"ffmpeg", "ffprobe", "libffmpeg", "libopus", "lame-lib"}
-              if variant == "modern"
-              else {"ffmpeg-custom", "ffprobe-custom", "libffmpeg-custom", "libopus", "lame-lib"}
+          args=(
+            --build-root "$PWD"
+            --artifact-dir "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
+            --required-package libopus
+            --required-package lame-lib
           )
-          optional = {"libbz2", "zlib", "libatomic"}
-          package_pattern = re.compile(
-              r"^(ffmpeg|ffprobe|libffmpeg|ffmpeg-custom|ffprobe-custom|libffmpeg-custom|"
-              r"libopus|lame-lib|libbz2|zlib|libatomic)_"
-          )
-
-          rows = []
-          found = set()
-          for package in Path("bin/packages").rglob("*.ipk"):
-              if not package_pattern.match(package.name):
-                  continue
-              members = subprocess.check_output(["ar", "t", str(package)], text=True).splitlines()
-              control_member = next((m for m in members if m.startswith("control.tar")), None)
-              depends = ""
-              package_name = package.name.split("_", 1)[0]
-              if control_member:
-                  raw = subprocess.check_output(["ar", "p", str(package), control_member])
-                  with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as archive:
-                      member = next((m for m in archive.getmembers() if Path(m.name).name == "control"), None)
-                      if member:
-                          text = archive.extractfile(member).read().decode("utf-8", "replace")
-                          match_name = re.search(r"(?m)^Package:\s*(.+)$", text)
-                          match_dep = re.search(r"(?m)^Depends:\s*(.+)$", text)
-                          if match_name:
-                              package_name = match_name.group(1).strip()
-                          if match_dep:
-                              depends = match_dep.group(1).strip()
-
-              if package_name not in required | optional:
-                  continue
-              found.add(package_name)
-              target = ipk_dir / package.name
-              shutil.copy2(package, target)
-              digest = hashlib.sha256(target.read_bytes()).hexdigest()
-              size = target.stat().st_size
-              rows.append((package_name, str(target.relative_to(root)), size, digest, depends))
-              (controls / f"{package_name}.control.txt").write_text(
-                  f"Package: {package_name}\nDepends: {depends}\nSource: {package}\n",
-                  encoding="utf-8",
-              )
-
-          missing = sorted(required - found)
-          if missing:
-              raise SystemExit("Required FFmpeg IPKs were not produced: " + ", ".join(missing))
-
-          summary = out / "package-summary.tsv"
-          with summary.open("w", encoding="utf-8") as stream:
-              stream.write("Package\tPath\tSizeBytes\tSHA256\tDepends\n")
-              for row in sorted(rows):
-                  stream.write("\t".join(map(str, row)) + "\n")
-
-          shutil.copy2(root / f".config.{profile}", out / "final.config")
-          print(summary.read_text(encoding="utf-8"))
-          print(f"Required packages found: {', '.join(sorted(required))}")
-          print(f"Optional dependency IPKs found: {', '.join(sorted(found & optional)) or '(none)'}")
-          PY
+          if [[ "$FFMPEG_VARIANT" == "modern" ]]; then
+            args+=(--root-package ffmpeg --root-package ffprobe --root-package libffmpeg)
+          else
+            args+=(--root-package ffmpeg-custom --root-package ffprobe-custom --root-package libffmpeg-custom)
+          fi
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/audit_ffmpeg_ipk_dependencies.py" "${args[@]}"
+          cp "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT" \
+            "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT/final.config"
 
       - name: Upload FFmpeg IPKs, package control files, logs and final config
         if: always()
