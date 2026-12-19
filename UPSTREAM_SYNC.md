@@ -73,9 +73,11 @@ FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东�
 - `wrt_release`：ImmortalWrt master 与 LibWrt 25.12 两个矩阵任务均完成真实 packages feed 更新、配方补丁、`make defconfig` 和最终 FFmpeg 包/组件选择核验。Workflow：`https://github.com/pxianghui/wrt_release/actions/runs/50466444121`；同提交仓库回归：`https://github.com/pxianghui/wrt_release/actions/runs/50466444107`。
 - `OpenWRT-VIKINGYFY`：真实 ImmortalWrt `owrt` packages feed 更新、配方补丁及 `make defconfig` 通过；最终配置确认 RE-CS-02 与 RE-SS-01 两个 JDCloud 设备选择仍保留。Workflow：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390352`；同提交 WRT-TEST：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390461`。
 
-已准备手动 package-only 工作流：`.github/workflows/ffmpeg-package-only.yml`，可选择只构建 ImmortalWrt master、只构建 LibWrt 25.12，或依次构建两者。它会准备 host tools / target toolchain，编译 zlib、bzip2、libopus、LAME 和 FFmpeg 软件包目录，收集 IPK、control 依赖字段、大小、SHA256、最终 .config 与构建日志；**该工作流仅由 workflow_dispatch 手动触发，不由 PR 自动启动**。
+已准备手动 package-only 工作流：`.github/workflows/ffmpeg-package-only.yml`，可选择只构建 ImmortalWrt master、只构建 LibWrt 25.12，或依次构建两者。它会准备 host tools / target toolchain，编译 zlib、bzip2、libopus、LAME 和 FFmpeg 软件包目录；**该工作流仅由 workflow_dispatch 手动触发，不由 PR 自动启动**。
 
-以上 Kconfig 验证没有编译 FFmpeg 或固件。手动 package-only 工作流虽然已经准备，但**尚未触发**；因此实际 IPK 体积、包 control 中的真实依赖闭包，以及 RE-SS-01 上的 yt-dlp 实机合并/音频提取测试仍待完成。
+依赖审计已升级为递归分析工具：`wrt_core/ci/audit_ffmpeg_ipk_dependencies.py`（VIKINGYFY 仓库同步为 `Scripts/audit-ffmpeg-ipk-dependencies.py`）。它从 FFmpeg、ffprobe、共享库及 Opus/LAME 支持包出发，读取 IPK control、构建目录 `Packages` 索引和 `staging_dir/*/pkginfo`，解析版本约束、备选依赖与 `Provides` 虚拟包，并生成 `dependency-audit.md`、`dependency-graph.tsv`、`dependency-manifest.json`、`package-summary.tsv` 及依赖 IPK / control 文件。审计区分已收集 IPK、仅能从元数据找到但没有 IPK 产物的依赖，以及无法解析的依赖；出现后两类时会标记 `PARTIAL`，不宣称这是完整的独立依赖包集合。
+
+以上 Kconfig 验证没有编译 FFmpeg 或固件。手动 package-only 工作流虽然已经准备，但**尚未触发**；因此实际 IPK 体积、目标架构下的真实依赖闭包，以及 RE-SS-01 上的 yt-dlp 实机合并/音频提取测试仍待完成。
 ### 2.4 网络与存储组件
 
 保留 VNT2、OpenClash 相关配置、Dockerman 与独立 `docker=m` CLI 的依赖拆分，以及 Samba4 / block-mount 等面向实际路由器存储的设置。不要为了匹配上游包清单而将这些组件从定制配置或验证流程中移除。
