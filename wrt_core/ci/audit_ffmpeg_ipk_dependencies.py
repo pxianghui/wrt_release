@@ -210,7 +210,7 @@ def choose_record(records: list[dict[str, Any]], preferred_arch: str = "") -> di
         arch_rank = 0 if not preferred_arch or arch == preferred_arch else (
             1 if arch in ("all", "noarch") else 2
         )
-        return (arch_rank, 0 if record.get("ipk_path") else 1,
+        return (0 if record.get("ipk_path") else 1, arch_rank,
                 str(record.get("version", "")))
     return sorted(records, key=rank, reverse=False)[0]
 
@@ -497,11 +497,11 @@ def self_test() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build-root", type=Path, required=True,
+    parser.add_argument("--build-root", type=Path,
                         help="OpenWrt source/build root containing bin/ and staging_dir/")
-    parser.add_argument("--artifact-dir", type=Path, required=True,
+    parser.add_argument("--artifact-dir", type=Path,
                         help="Directory where dependency IPKs and audit reports are written")
-    parser.add_argument("--root-package", action="append", required=True,
+    parser.add_argument("--root-package", action="append",
                         help="FFmpeg package root; repeat for ffmpeg, ffprobe and shared library")
     parser.add_argument("--required-package", action="append", default=[],
                         help="Additional support IPK that must be included; repeatable")
@@ -511,6 +511,8 @@ def main() -> int:
         if args.self_test:
             self_test()
         else:
+            if not args.build_root or not args.artifact_dir or not args.root_package:
+                parser.error("--build-root, --artifact-dir and at least one --root-package are required")
             audit(args.build_root, args.artifact_dir,
                   args.root_package, args.required_package)
     except Exception as exc:
