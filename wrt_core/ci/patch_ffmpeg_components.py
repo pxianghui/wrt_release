@@ -213,6 +213,7 @@ def self_test() -> None:
                     "\t$(CP) $(PKG_INSTALL_DIR)/usr/lib/libavfilter.so.* $(1)/usr/lib/\n"
                     "endef\n"
                 )
+                (folder / "Makefile").write_text(mk, encoding="utf-8")
             first_mode = patch_feed(folder)
             first_mk = (folder / "Makefile").read_text(encoding="utf-8")
             first_ci = (folder / "Config.in").read_text(encoding="utf-8")
