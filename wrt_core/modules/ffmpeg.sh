@@ -14,6 +14,6 @@ patch_ffmpeg_component_support() {
         return 1
     fi
 
-    echo "正在为 FFmpeg 配方补齐 AAC / Matroska / WebM / swresample 支持..."
+    echo "正在为 FFmpeg 配方补齐 AAC/FLAC 编码器、AAC/FLAC/WAV/MKV/WebM 封装及 swresample 支持..."
     python3 "$patcher" "$ffmpeg_dir"
 }
