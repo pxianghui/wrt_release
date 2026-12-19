@@ -92,6 +92,7 @@ jobs:
           set -euo pipefail
           cd ./wrt
           cat "$GITHUB_WORKSPACE/wrt_core/deconfig/$DEVICE_CONFIG.config" > .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/compile_base.config" >> .config
           cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/$FFMPEG_CONFIG.config" >> .config
           make defconfig
           cp .config "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT"
