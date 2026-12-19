@@ -53,6 +53,10 @@ grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_flac=y" "$CORE/deconfig/common/ffmpeg_libwr
 grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_wav=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt WAV muxer missing"
 ! grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/compile_base.config" || fail "global FFmpeg module selection remains"
 python3 "$CORE/ci/patch_ffmpeg_components.py" --self-test
+for option in --enable-swresample --disable-avdevice --disable-avfilter --disable-swscale; do
+    grep -Fq -- "$option" "$CORE/ci/patch_ffmpeg_components.py" || fail "lean FFmpeg recipe option missing: $option"
+done
+grep -Fq "patch_legacy_install_rules" "$CORE/ci/patch_ffmpeg_components.py" || fail "LibWrt legacy install-rule pruning missing"
 pass "Standalone FFmpeg IPK is retired; IPQ60xx uses branch-specific trimmed firmware profiles"
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
