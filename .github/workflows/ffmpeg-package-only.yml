@@ -18,7 +18,6 @@ permissions:
 
 jobs:
   package-only:
-    if: ${{ inputs.variant == 'both' || inputs.variant == matrix.variant }}
     name: FFmpeg IPKs - ${{ matrix.variant }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -29,23 +28,36 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        include:
-          - variant: immortalwrt-master
-            source_repo: VIKINGYFY/immortalwrt
-            source_branch: owrt
-            device_config: jdcloud_ipq60xx_immwrt
-            ffmpeg_config: ffmpeg_immwrt
-            recipe_generation: modern
-          - variant: libwrt-25.12
-            source_repo: LiBwrt/LibWrt
-            source_branch: 25.12-nss
-            device_config: jdcloud_ipq60xx_libwrt
-            ffmpeg_config: ffmpeg_libwrt
-            recipe_generation: legacy
+        variant: ${{ fromJSON(inputs.variant == 'both' && '["immortalwrt-master","libwrt-25.12"]' || format('["{0}"]', inputs.variant)) }}
 
     steps:
       - name: Checkout build configuration and FFmpeg patcher
         uses: actions/checkout@v7.0.1
+
+      - name: Select source feed and matching JDCloud configuration
+        env:
+          SELECTED_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          echo "SELECTED_VARIANT=$SELECTED_VARIANT" >> "$GITHUB_ENV"
+          case "$SELECTED_VARIANT" in
+            immortalwrt-master)
+              echo "SOURCE_REPO=VIKINGYFY/immortalwrt" >> "$GITHUB_ENV"
+              echo "SOURCE_BRANCH=owrt" >> "$GITHUB_ENV"
+              echo "DEVICE_CONFIG=jdcloud_ipq60xx_immwrt" >> "$GITHUB_ENV"
+              echo "FFMPEG_CONFIG=ffmpeg_immwrt" >> "$GITHUB_ENV"
+              ;;
+            libwrt-25.12)
+              echo "SOURCE_REPO=LiBwrt/LibWrt" >> "$GITHUB_ENV"
+              echo "SOURCE_BRANCH=25.12-nss" >> "$GITHUB_ENV"
+              echo "DEVICE_CONFIG=jdcloud_ipq60xx_libwrt" >> "$GITHUB_ENV"
+              echo "FFMPEG_CONFIG=ffmpeg_libwrt" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::unknown FFmpeg package profile: $SELECTED_VARIANT"
+              exit 1
+              ;;
+          esac
 
       - name: Show runner capacity
         run: |
@@ -67,8 +79,8 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth=1 --single-branch \
-            --branch "${{ matrix.source_branch }}" \
-            "https://github.com/${{ matrix.source_repo }}.git" ./wrt
+            --branch "$SOURCE_BRANCH" \
+            "https://github.com/$SOURCE_REPO.git" ./wrt
           cd ./wrt
           ./scripts/feeds update packages
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/patch_ffmpeg_components.py" \
@@ -79,10 +91,10 @@ jobs:
         run: |
           set -euo pipefail
           cd ./wrt
-          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/${{ matrix.device_config }}.config" > .config
-          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/${{ matrix.ffmpeg_config }}.config" >> .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/$DEVICE_CONFIG.config" > .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/$FFMPEG_CONFIG.config" >> .config
           make defconfig
-          cp .config "$GITHUB_WORKSPACE/.config.${{ matrix.variant }}"
+          cp .config "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT"
 
       - name: Build host tools and target toolchain only
         run: |
@@ -102,7 +114,7 @@ jobs:
             local label="$1"
             shift
             echo "===== Building package group: $label ====="
-            make -j2 "$@" V=s 2>&1 | tee "$GITHUB_WORKSPACE/build-logs/$label-${{ matrix.variant }}.log"
+            make -j2 "$@" V=s 2>&1 | tee "$GITHUB_WORKSPACE/build-logs/$label-$SELECTED_VARIANT.log"
           }
 
           # Stage the external libraries before configuring FFmpeg.
