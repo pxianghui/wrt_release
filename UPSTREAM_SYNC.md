@@ -113,7 +113,7 @@ bash tests/fork_invariants.sh
 每次同步还应检查：
 - 两套 JDCloud IPQ60xx profile 仍加载 `re_ss_01_custom`。
 - `custom_feed.sh` 的 OpenClash、HomeProxy、Nikki、VNT2 来源与 `verify.sh` 的安装路径要求一致。
-- FFmpeg workflow 与 IPK 产物未意外删除。
+- FFmpeg 的 main 基线仍包含 `CONFIG_PACKAGE_ffmpeg=m` 与 workflow 注册；独立构建脚本和 IPK 实现的合并状态以 PR #1 的实际状态为准。
 - Vantage 与 usteer patch 可以以零 fuzz 应用，且重复运行不会二次修改。
 - Rust host 优化只在 Actions 环境启用，且 cleanup/fallback 测试通过。
 

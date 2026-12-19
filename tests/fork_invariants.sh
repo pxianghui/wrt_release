@@ -32,14 +32,21 @@ for package in luci-app-openclash luci-app-homeproxy luci-app-vnt2cli luci-app-n
 done
 pass "OpenClash, HomeProxy, Nikki and VNT2 feed sources remain protected"
 
-[[ -f "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "FFmpeg workflow missing"
-grep -q '^CONFIG_PACKAGE_ffmpeg=m$' "$CORE/deconfig/common/re_ss_01_custom.config" ||
+[[ -f "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "FFmpeg workflow bootstrap missing"
+grep -q '^CONFIG_PACKAGE_ffmpeg=m
+
+grep -q '^CONFIG_PACKAGE_block-mount=y$' "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
+grep -q '^CONFIG_PACKAGE_block-mount=y$' "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
+grep -q '^CONFIG_PACKAGE_luci-app-usteer=y$' "$CORE/deconfig/common/nss.config" || fail "NSS usteer missing"
+grep -q '^CONFIG_PACKAGE_luci-app-usteer=y$' "$CORE/deconfig/common/nssppe.config" || fail "NSS/PPE usteer missing"
+grep -q '^CONFIG_PACKAGE_luci-theme-vantage=y$' "$CORE/deconfig/common/compile_base.config" || fail "Vantage theme missing"
+pass "Storage, usteer and Vantage baseline selections remain enabled"
+
+grep -q 'ipq40xx|ipq806x' "$CORE/files/misc/tempinfo" || fail "legacy temperature path support missing"
+pass "Legacy IPQ40xx/IPQ806x temperature handling remains in place"
+ "$CORE/deconfig/common/re_ss_01_custom.config" ||
     fail "standalone FFmpeg package selection missing"
-[[ -f "$ROOT/build_ffmpeg.sh" ]] || fail "FFmpeg standalone build script missing"
-[[ -f "$CORE/ci/verify_ffmpeg_ipks.py" ]] || fail "FFmpeg IPK verifier missing"
-[[ -f "$ROOT/tests/test_ffmpeg_ipks.py" ]] || fail "FFmpeg IPK tests missing"
-[[ -f "$ROOT/FFMPEG_BUILD.md" ]] || fail "FFmpeg build documentation missing"
-pass "Independent FFmpeg build and IPK verification remain in repository"
+pass "Main retains FFmpeg=m selection and the workflow bootstrap; full builder remains in its pending feature PR"
 
 grep -q '^CONFIG_PACKAGE_block-mount=y$' "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -q '^CONFIG_PACKAGE_block-mount=y$' "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
