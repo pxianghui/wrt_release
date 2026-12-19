@@ -129,6 +129,8 @@ stage_feeds_install() {
 
 stage_post_install_package_fixes() {
     # 这里处理已安装到 package/feeds/* 的包和最终一致性检查。
+    # 补齐 FFmpeg 配方的 AAC、Matroska/WebM 与 swresample 组件选项。
+    patch_ffmpeg_component_support
     verify_custom_feed_installed_paths
     docker_stack_sync_nftables_compat "$BUILD_DIR" "0"
     update_script_priority
