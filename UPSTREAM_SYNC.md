@@ -63,7 +63,7 @@ FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东�
 - 不启用 ALSA、SDL、V4L2、DRM、采集设备、FFmpeg TLS/HTTPS、GnuTLS/OpenSSL 后端或内核模块。
 - 只保留 libopus、lame-lib 两个外部编码库；zlib、libbz2 用于常见容器/压缩轨道兼容。libswresample 是 FFmpeg 内部组件，不增加第三方运行库。
 - yt-dlp 自身负责 HTTPS 下载，FFmpeg 只处理本地下载文件，因此 FFmpeg 的 HTTP/TLS 协议栈不是必需依赖。
-- 构建配方补丁在 feeds/packages/multimedia/ffmpeg 安装后、make defconfig 前执行，按新版/旧版配方识别不同 Kconfig 命名，并加入缺失的 AAC encoder、Matroska/WebM muxer 和 libswresample。补丁器对未知配方结构会失败退出，且有幂等自测。
+- 构建配方补丁在 feeds/packages/multimedia/ffmpeg 安装后、make defconfig 前执行，按新版/旧版配方识别不同 Kconfig 命名，并加入缺失的 AAC/FLAC encoder、AAC/FLAC/WAV/Matroska/WebM muxer、旧版 Opus parser 和 libswresample。补丁器对未知配方结构会失败退出，且有幂等自测。
 
 跨 CPU 扩展：FFmpeg 上游配方会按 ARCH、CPU_TYPE 调整 ARM/NEON、AArch64、x86 等编译参数，因而技术上可移植到其他 CPU 平台；但 FFmpeg 和其共享库对小容量固件的体积与性能开销明显，不应加入全局 compile_base.config 或 GENERAL.txt。当前先限制在 IPQ60xx。后续可优先评估 IPQ807x、IPQ95xx、MediaTek Filogic、Rockchip ARMv8 与 x86_64，并按各设备 RootFS/闪存空间做实机验证；低端 MIPS/32 位平台不默认启用。
 
