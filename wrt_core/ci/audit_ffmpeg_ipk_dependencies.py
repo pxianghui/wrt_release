@@ -463,7 +463,7 @@ def self_test() -> None:
         feed = root / "bin/packages/test_arch/test"
         packages = [
             {"Package": "ffmpeg", "Version": "1", "Architecture": "test_arch",
-             "Depends": "libffmpeg, libc | musl"},
+             "Depends": "libffmpeg, libc (>= 1.0) | musl"},
             {"Package": "ffprobe", "Version": "1", "Architecture": "test_arch",
              "Depends": "libffmpeg"},
             {"Package": "libffmpeg", "Version": "1", "Architecture": "test_arch",
