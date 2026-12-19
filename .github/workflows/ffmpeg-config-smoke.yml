@@ -49,7 +49,7 @@ jobs:
       - name: Run feed preparation and make defconfig only
         run: |
           set -euo pipefail
-          ./build.sh "${{ matrix.model }}" debug
+          bash ./build.sh "${{ matrix.model }}" debug
           test -s action_build/.config
 
       - name: Verify resolved FFmpeg package and component selections
