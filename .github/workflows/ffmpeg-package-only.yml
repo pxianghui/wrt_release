@@ -133,7 +133,7 @@ jobs:
 
       - name: Collect IPK sizes and runtime dependency metadata
         env:
-          FFMPEG_VARIANT: ${{ matrix.recipe_generation }}
+          FFMPEG_VARIANT: ${{ matrix.variant == 'immortalwrt-master' && 'modern' || 'legacy' }}
           FFMPEG_PROFILE: ${{ matrix.variant }}
         run: |
           set -euo pipefail
