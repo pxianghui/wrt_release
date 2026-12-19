@@ -120,7 +120,7 @@ LuCI 主题当前统一使用 Vantage：`wrt_core/deconfig/common/compile_base.c
 
 - 所有设备默认包含 `proxy`。
 - IPQ60xx / IPQ807x 设备默认额外包含 `nss`（LiBwrt 纯 NSS）或 `nssppe`（VIKINGYFY ImmortalWrt 有线 PPE + 无线 NSS）。
-- 京东云 IPQ60xx 的 ImmortalWrt 和 LiBwrt 配置默认额外包含 `re_ss_01_custom`，启用 OpenClash、dufs、Cloudflare Tunnel、Samba4、磁盘挂载、Docker / Dockerman、Docker CLI 独立包及 `shadow-useradd`。
+- 京东云 IPQ60xx 的 ImmortalWrt 和 LiBwrt 配置默认额外包含 `re_ss_01_custom`，启用 OpenClash、dufs、Cloudflare Tunnel、Samba4、磁盘挂载、Docker / Dockerman、Docker CLI 独立包及 `shadow-useradd`；另按软件源版本加入精简 FFmpeg 配置（新版 ImmortalWrt / LibWrt 25.12 分别使用不同片段）。
 - 具备 USB 接口的设备默认包含 `usb`（包含 USB 驱动、工具、外置文件系统及挂载包，以及磁盘/共享管理包）。
 - 具备 eMMC 存储的设备默认包含 `emmc`（包含 `luci-app-emmc-health`、`luci-app-quickfile` 及共享磁盘/共享管理包；外置文件系统挂载包仅显式维护在 `usb.config`）。
 - 只有已显式选择 Dockerman 或明确适合运行 Docker 的设备默认包含 `docker_deps`，用于预置手动安装 Docker 所需的运行依赖，避免 NAND 空间紧张或无 USB 设备被默认加入 Docker 依赖。
@@ -137,7 +137,7 @@ https://github.com/kenzok8/small-package.git
 
 HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不再先取 small-package 再覆盖。HomeProxy 和 AdGuardHome 保留浅克隆 Git 元数据，供 LuCI 生成版本；CUPS 依赖修正在最终 feeds 索引更新前完成。OpenClash、Nikki、VNT2 等本仓库启用的插件也由 custom_feed 单独同步并执行路径校验，因此不能直接套用上游删除未使用 feed 源的整段改动。
 
-相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。 FFmpeg 的独立 IPK 构建方案已取消；后续计划在评估体积和依赖后，将其作为常规插件纳入两个固件仓库的 IPQ60xx 插件配置，目前不默认选入固件。
+相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。 FFmpeg 的独立 IPK 构建方案已取消。当前只在京东云 IPQ60xx 配置中内置精简的 ffmpeg/ffprobe，支持 yt-dlp 常见容器无损合并和音频提取；其他 CPU 平台暂不默认启用。
 
 ## 8. 项目结构说明
 
@@ -147,7 +147,7 @@ HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不�
 - `wrt_core/update.sh`：源码更新、feeds 调整、软件包同步和补丁应用主流程。
 - `wrt_core/ci/`：GitHub Actions 环境初始化与预克隆入口。
 - `wrt_core/compilecfg/`：设备构建元信息 `.ini`。
-- `wrt_core/deconfig/`：设备配置；`common/` 统一保存共享基础配置（`compile_base.config`）及可组合配置片段（`usb`、`emmc`、`nss`、`nssppe`、`docker_deps`、`proxy`、`re_ss_01_custom`）。
+- `wrt_core/deconfig/`：设备配置；`common/` 统一保存共享基础配置（`compile_base.config`）及可组合配置片段（`usb`、`emmc`、`nss`、`nssppe`、`docker_deps`、`proxy`、`re_ss_01_custom`、`ffmpeg_immwrt`、`ffmpeg_libwrt`）。
 - `wrt_core/modules/`：按源码同步、目标平台、feed 包、LuCI、服务和 Netfilter 分类的函数模块；`lib/` 提供共享辅助函数。`update.sh` 保持显式阶段顺序，配置钩子分别在 `make defconfig` 前后执行。
 - `wrt_core/patches/`：应用到上游源码的补丁文件。
 - `wrt_core/files/`：运行时文件，分为 `uci-defaults/`、`init.d/`、`sbin/`、`pbr/` 和 `misc/`。

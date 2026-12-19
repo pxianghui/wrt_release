@@ -33,10 +33,21 @@ done
 pass "OpenClash, HomeProxy, Nikki and VNT2 feed sources remain protected"
 
 [[ ! -e "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "obsolete standalone FFmpeg workflow remains"
-if grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/re_ss_01_custom.config"; then
-    fail "obsolete standalone FFmpeg module selection remains"
+if grep -R -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig"; then
+    fail "obsolete standalone FFmpeg module selection remains in firmware configs"
 fi
-pass "Standalone FFmpeg workflow and module selection are removed; firmware integration remains deferred"
+for file in jdcloud_ipq60xx_immwrt.ini jdcloud_ipq60xx_libwrt.ini; do
+    grep -Fq "ffmpeg_" "$CORE/compilecfg/$file" || fail "$file does not select its FFmpeg profile"
+done
+grep -Fq "CONFIG_PACKAGE_ffmpeg=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt FFmpeg CLI missing"
+grep -Fq "CONFIG_PACKAGE_ffprobe=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt ffprobe missing"
+grep -Fq "CONFIG_FFMPEG_MUXER_matroska=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt Matroska muxer missing"
+grep -Fq "CONFIG_PACKAGE_libffmpeg-custom=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt custom FFmpeg library missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_PROGRAMS=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt FFmpeg/ffprobe programs missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_webm=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt WebM muxer missing"
+! grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/compile_base.config" || fail "global FFmpeg module selection remains"
+python3 "$CORE/ci/patch_ffmpeg_components.py" --self-test
+pass "Standalone FFmpeg IPK is retired; IPQ60xx uses branch-specific trimmed firmware profiles"
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"

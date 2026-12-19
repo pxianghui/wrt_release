@@ -47,21 +47,27 @@
 
 上游删减 `custom_feed.sh` 中“未使用包”时，不能直接整文件替换。只有先确认本仓库所有设备配置、脚本、workflow 和测试都不再引用相应包，才可以逐项移除。不要因为某个包暂时未出现在一份设备配置里，就自动删掉其他设备或用户工作流依赖。
 
-### 2.3 FFmpeg 固件内集成（后续任务）
+### 2.3 FFmpeg 精简固件集成（IPQ60xx）
 
-独立 FFmpeg IPK 方案已取消：
-- Draft PR #1 已于 2026-12-19 关闭，未合并。
-- 主线移除了 `.github/workflows/build_ffmpeg.yml` 独立构建 workflow。
-- 已从 `re_ss_01_custom.config` 删除 `CONFIG_PACKAGE_ffmpeg=m`，不再为独立 IPK 构建选择 FFmpeg。
+FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东云 IPQ60xx 固件配置中内置：
 
-后续目标是将 FFmpeg 作为常规固件插件加入两个构建仓库的 IPQ60xx 插件配置：
-- `pxianghui/wrt_release`：`wrt_core/deconfig/common/re_ss_01_custom.config`
-- `pxianghui/OpenWRT-VIKINGYFY`：`Config/IPQ60XX-PACKAGES.txt`
+- compile_base.config 不再设置 CONFIG_PACKAGE_ffmpeg=m，避免所有设备都编译 FFmpeg。
+- VIKINGYFY ImmortalWrt：ffmpeg_immwrt.config 选择 ffmpeg、ffprobe、libffmpeg。
+- LibWrt 25.12：ffmpeg_libwrt.config 选择旧配方的 ffmpeg-custom、ffprobe-custom、libffmpeg-custom。
+- 两个 IPQ60xx INI 分别引用与 packages feed 版本匹配的配置片段，不能互换。
 
-在启用 `CONFIG_PACKAGE_ffmpeg=y` 前，必须先确认目标分支的 FFmpeg Makefile、Kconfig 选项和依赖。当前 OpenWrt 25.12 packages feed 的标准 `ffmpeg` 包依赖 `libffmpeg-full`；该库默认还会引入 ALSA、GnuTLS，并可能引入 libv4l、Opus、LAME 或其他音频/视频组件，固件体积和依赖与之前定制的独立 IPK 不同。因此不能简单把旧的 `m` 改成 `y` 就认为集成完成。
+功能边界按 yt-dlp 后处理设计：保留 MP4/M4A、Matroska/MKV、WebM、MPEG-TS、AVI、OGG 等常见容器的读取/封装，支持视频与音频流无损合并（stream copy），并保留 AAC、MP3、Opus、FLAC、ALAC、Vorbis 等常见音频解码，以及 AAC/MP3/Opus/PCM 音频输出。该方案不负责视频转码：不启用 H.264/HEVC 软件编解码、x264/FDK-AAC、AV1、视频滤镜或硬件解码。
 
-正式加入前应确定所需功能（视频合并、常见容器、音频编码等），评估 IPQ60xx 固件空间和依赖，优先选择体积可控的配置；再在两个仓库统一配置、检查 `make defconfig` 最终选择，并通过实际构建和设备验证。未完成评估前保持 FFmpeg 不进入默认固件。
+依赖与体积控制：
 
+- 不启用 ALSA、SDL、V4L2、DRM、采集设备、FFmpeg TLS/HTTPS、GnuTLS/OpenSSL 后端或内核模块。
+- 只保留 libopus、lame-lib 两个外部编码库；zlib、libbz2 用于常见容器/压缩轨道兼容。libswresample 是 FFmpeg 内部组件，不增加第三方运行库。
+- yt-dlp 自身负责 HTTPS 下载，FFmpeg 只处理本地下载文件，因此 FFmpeg 的 HTTP/TLS 协议栈不是必需依赖。
+- 构建配方补丁在 feeds/packages/multimedia/ffmpeg 安装后、make defconfig 前执行，按新版/旧版配方识别不同 Kconfig 命名，并加入缺失的 AAC encoder、Matroska/WebM muxer 和 libswresample。补丁器对未知配方结构会失败退出，且有幂等自测。
+
+跨 CPU 扩展：FFmpeg 上游配方会按 ARCH、CPU_TYPE 调整 ARM/NEON、AArch64、x86 等编译参数，因而技术上可移植到其他 CPU 平台；但 FFmpeg 和其共享库对小容量固件的体积与性能开销明显，不应加入全局 compile_base.config 或 GENERAL.txt。当前先限制在 IPQ60xx。后续可优先评估 IPQ807x、IPQ95xx、MediaTek Filogic、Rockchip ARMv8 与 x86_64，并按各设备 RootFS/闪存空间做实机验证；低端 MIPS/32 位平台不默认启用。
+
+目前仅完成配置、配方兼容补丁和静态测试；未启动固件编译，也未测得最终镜像增量。合并前仍需分别对 ImmortalWrt master 和 LibWrt 25.12 执行配置解析，构建后再记录 FFmpeg IPK 和固件实际体积、依赖闭包及 yt-dlp 实机测试结果。
 ### 2.4 网络与存储组件
 
 保留 VNT2、OpenClash 相关配置、Dockerman 与独立 `docker=m` CLI 的依赖拆分，以及 Samba4 / block-mount 等面向实际路由器存储的设置。不要为了匹配上游包清单而将这些组件从定制配置或验证流程中移除。
@@ -122,7 +128,7 @@ bash tests/fork_invariants.sh
 每次同步还应检查：
 - 两套 JDCloud IPQ60xx profile 仍加载 `re_ss_01_custom`。
 - `custom_feed.sh` 的 OpenClash、HomeProxy、Nikki、VNT2 来源与 `verify.sh` 的安装路径要求一致。
-- FFmpeg 独立 IPK PR #1 已关闭；main 不应再包含独立 FFmpeg workflow 或 `CONFIG_PACKAGE_ffmpeg=m`。固件内集成作为后续单独任务。
+- FFmpeg 不得回到全局 compile_base.config；两个京东云 IPQ60xx INI 必须分别选择版本匹配的 ffmpeg_immwrt / ffmpeg_libwrt 片段，且配方补丁静态自测通过。
 - Vantage 与 usteer patch 可以以零 fuzz 应用，且重复运行不会二次修改。
 - Rust host 优化只在 Actions 环境启用，且 cleanup/fallback 测试通过。
 
