@@ -16,13 +16,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
-  cancel-in-progress: true
-
 jobs:
   config-smoke:
     name: Kconfig only - ${{ matrix.model }}
+    concurrency:
+      group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
