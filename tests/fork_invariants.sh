@@ -53,6 +53,8 @@ grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_flac=y" "$CORE/deconfig/common/ffmpeg_libwr
 grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_wav=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt WAV muxer missing"
 ! grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/compile_base.config" || fail "global FFmpeg module selection remains"
 python3 "$CORE/ci/patch_ffmpeg_components.py" --self-test
+python3 "$CORE/ci/audit_ffmpeg_ipk_dependencies.py" --self-test
+grep -Fq "audit_ffmpeg_ipk_dependencies.py" "$ROOT/.github/workflows/ffmpeg-package-only.yml" || fail "FFmpeg package workflow does not run dependency closure audit"
 for option in --enable-swresample --disable-avdevice --disable-avfilter --disable-swscale; do
     grep -Fq -- "$option" "$CORE/ci/patch_ffmpeg_components.py" || fail "lean FFmpeg recipe option missing: $option"
 done
