@@ -38,12 +38,21 @@ def add_config_entries(text: str, anchor: str, entries: tuple[tuple[str, str], .
     return text.replace(marker, block + marker, 1)
 
 
-def enable_swresample(makefile: str, anchor: str, indent: str) -> str:
-    if "--enable-swresample" in makefile:
+def enable_remux_support(makefile: str, anchor: str, indent: str) -> str:
+    options = (
+        "--enable-swresample",
+        "--enable-bsf=aac_adtstoasc",
+        "--enable-bsf=extract_extradata",
+        "--enable-bsf=h264_mp4toannexb",
+        "--enable-bsf=hevc_mp4toannexb",
+    )
+    missing = [option for option in options if option not in makefile]
+    if not missing:
         return makefile
     if makefile.count(anchor) != 1:
         raise RuntimeError("could not uniquely locate manual-component protocol list")
-    return makefile.replace(anchor, anchor + f"{indent}--enable-swresample \\\n", 1)
+    addition = "".join(f"{indent}{option} \\\n" for option in missing)
+    return makefile.replace(anchor, anchor + addition, 1)
 
 
 def patch_feed(feed_dir: Path) -> str:
@@ -62,7 +71,7 @@ def patch_feed(feed_dir: Path) -> str:
                                 (("FFMPEG_MUXER_matroska", "Matroska (MKV)"),
                                  ("FFMPEG_MUXER_webm", "WebM")))
         anchor = "$(call FFMPEG_ENABLE_IF,protocol,$(FFMPEG_PROTOCOLS),CONFIG_FFMPEG_PROTOCOL) \\\n"
-        mk = enable_swresample(mk, anchor, "\t\t")
+        mk = enable_remux_support(mk, anchor, "\t\t")
     elif "config FFMPEG_CUSTOM_PROGRAMS" in ci and "FFMPEG_CUSTOM_ENCODERS:=" in mk:
         mode = "legacy-openwrt-25.12"
         mk = add_list_items(mk, "FFMPEG_CUSTOM_ENCODERS", ("aac",))
@@ -73,7 +82,7 @@ def patch_feed(feed_dir: Path) -> str:
                                 (("FFMPEG_CUSTOM_MUXER_matroska", "Matroska (MKV)"),
                                  ("FFMPEG_CUSTOM_MUXER_webm", "WebM")))
         anchor = "$(call FFMPEG_ENABLE,protocol,$(FFMPEG_CUSTOM_PROTOCOLS),CONFIG_FFMPEG_CUSTOM_PROTOCOL) \\\n"
-        mk = enable_swresample(mk, anchor, "\t\t")
+        mk = enable_remux_support(mk, anchor, "\t\t")
     else:
         raise RuntimeError("unsupported FFmpeg feed layout; expected modern component mode "
                            "or openwrt-25.12 custom mode")
@@ -95,7 +104,8 @@ def self_test() -> None:
             "config FFMPEG_MUXER_mp3\n\tbool \"MP3\"\n",
             ("aac", "matroska", "webm", "config FFMPEG_ENCODER_aac",
              "config FFMPEG_MUXER_matroska", "config FFMPEG_MUXER_webm",
-             "--enable-swresample"),
+             "--enable-swresample", "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
+             "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb"),
         ),
         "legacy": (
             "FFMPEG_CUSTOM_ENCODERS:= \\\n\tac3 \\\n\tpcm_s16le \\\n\n"
@@ -106,7 +116,8 @@ def self_test() -> None:
             "config FFMPEG_CUSTOM_MUXER_mp3\n\tbool \"MP3\"\n",
             ("aac", "matroska", "webm", "config FFMPEG_CUSTOM_ENCODER_aac",
              "config FFMPEG_CUSTOM_MUXER_matroska", "config FFMPEG_CUSTOM_MUXER_webm",
-             "--enable-swresample"),
+             "--enable-swresample", "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
+             "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb"),
         ),
     }
     with tempfile.TemporaryDirectory(prefix="ffmpeg-patch-test-") as temp:
