@@ -137,7 +137,7 @@ https://github.com/kenzok8/small-package.git
 
 HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不再先取 small-package 再覆盖。HomeProxy 和 AdGuardHome 保留浅克隆 Git 元数据，供 LuCI 生成版本；CUPS 依赖修正在最终 feeds 索引更新前完成。OpenClash、Nikki、VNT2 等本仓库启用的插件也由 custom_feed 单独同步并执行路径校验，因此不能直接套用上游删除未使用 feed 源的整段改动。
 
-相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。
+相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。 FFmpeg 的独立 IPK 构建方案已取消；后续计划在评估体积和依赖后，将其作为常规插件纳入两个固件仓库的 IPQ60xx 插件配置，目前不默认选入固件。
 
 ## 8. 项目结构说明
 

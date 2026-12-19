@@ -32,10 +32,11 @@ for package in luci-app-openclash luci-app-homeproxy luci-app-vnt2cli luci-app-n
 done
 pass "OpenClash, HomeProxy, Nikki and VNT2 feed sources remain protected"
 
-[[ -f "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "FFmpeg workflow bootstrap missing"
-grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/re_ss_01_custom.config" ||
-    fail "standalone FFmpeg package selection missing"
-pass "Main retains FFmpeg=m selection and workflow bootstrap; the full builder remains in its pending feature PR"
+[[ ! -e "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "obsolete standalone FFmpeg workflow remains"
+if grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/re_ss_01_custom.config"; then
+    fail "obsolete standalone FFmpeg module selection remains"
+fi
+pass "Standalone FFmpeg workflow and module selection are removed; firmware integration remains deferred"
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
