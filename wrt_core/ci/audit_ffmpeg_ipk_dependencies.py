@@ -218,21 +218,18 @@ def choose_record(records: list[dict[str, Any]], preferred_arch: str = "") -> di
 def resolve_dependency(alternatives: list[str],
                        catalog: dict[str, dict[str, Any]],
                        providers: dict[str, list[str]]) -> str | None:
-    # Prefer an exact package that has a real IPK, then metadata-only exact
-    # packages, then providers. This makes artifact completeness explicit.
-    for require_ipk in (True, False):
-        for name in alternatives:
-            record = catalog.get(name)
-            if record and bool(record.get("ipk_path")) == require_ipk:
-                return name
+    # Prefer a satisfiable choice that can be shipped as an IPK. Search exact
+    # package names and virtual providers at each artifact/metadata priority.
     provider_names = []
     for name in alternatives:
         provider_names.extend(providers.get(name, []))
+    candidate_groups = (alternatives, list(dict.fromkeys(provider_names)))
     for require_ipk in (True, False):
-        for name in provider_names:
-            record = catalog.get(name)
-            if record and bool(record.get("ipk_path")) == require_ipk:
-                return name
+        for candidates in candidate_groups:
+            for name in candidates:
+                record = catalog.get(name)
+                if record and bool(record.get("ipk_path")) == require_ipk:
+                    return name
     return None
 
 
@@ -465,7 +462,7 @@ def self_test() -> None:
             {"Package": "ffmpeg", "Version": "1", "Architecture": "test_arch",
              "Depends": "libffmpeg, libc (>= 1.0) | musl"},
             {"Package": "ffprobe", "Version": "1", "Architecture": "test_arch",
-             "Depends": "libffmpeg"},
+             "Depends": "libffmpeg, libc (>= 1.0)"},
             {"Package": "libffmpeg", "Version": "1", "Architecture": "test_arch",
              "Depends": "libopus, lame-lib, libbz2, virtual-crypto, unlisted-runtime"},
             {"Package": "libopus", "Version": "1", "Architecture": "test_arch",
@@ -475,6 +472,8 @@ def self_test() -> None:
             {"Package": "libbz2", "Version": "1", "Architecture": "test_arch"},
             {"Package": "libcrypto", "Version": "1", "Architecture": "test_arch",
              "Provides": "virtual-crypto", "Depends": "libpthread"},
+            {"Package": "musl-compat", "Version": "1", "Architecture": "test_arch",
+             "Provides": "musl"},
         ]
         for fields in packages:
             name = fields["Package"]
@@ -487,6 +486,7 @@ def self_test() -> None:
         manifest = audit(root, Path(temp) / "artifacts",
                          ["ffmpeg", "ffprobe"], ["libopus", "lame-lib"])
         assert "libcrypto" in manifest["included_ipks"], "Provides lookup failed"
+        assert "musl-compat" in manifest["included_ipks"], "IPK virtual alternative was not preferred"
         assert "libopus" in manifest["included_ipks"], "direct/transitive IPK missing"
         assert set(manifest["metadata_only_packages"]) == {"libc", "libogg", "libpthread"}
         assert manifest["unresolved_dependencies"] == ["unlisted-runtime"]
