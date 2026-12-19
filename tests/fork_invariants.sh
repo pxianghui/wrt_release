@@ -57,7 +57,12 @@ for option in --enable-swresample --disable-avdevice --disable-avfilter --disabl
     grep -Fq -- "$option" "$CORE/ci/patch_ffmpeg_components.py" || fail "lean FFmpeg recipe option missing: $option"
 done
 grep -Fq "patch_legacy_install_rules" "$CORE/ci/patch_ffmpeg_components.py" || fail "LibWrt legacy install-rule pruning missing"
-pass "Standalone FFmpeg IPK is retired; IPQ60xx uses branch-specific trimmed firmware profiles"
+[[ -f "$ROOT/.github/workflows/ffmpeg-package-only.yml" ]] || fail "manual FFmpeg package-only workflow missing"
+grep -Fq "workflow_dispatch:" "$ROOT/.github/workflows/ffmpeg-package-only.yml" || fail "FFmpeg package-only workflow is not manual"
+if grep -Eq '^  (push|pull_request):' "$ROOT/.github/workflows/ffmpeg-package-only.yml"; then
+    fail "FFmpeg package-only workflow must not run automatically"
+fi
+pass "Standalone FFmpeg IPK is retired; IPQ60xx uses trimmed profiles and manual package-only validation"
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
