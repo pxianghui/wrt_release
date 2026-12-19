@@ -237,7 +237,7 @@ fi
 BUILD_ROOT="$BUILD_DIR"
 [[ "$BUILD_ROOT" == /* ]] || BUILD_ROOT="$REPO_ROOT/$BUILD_ROOT"
 
-"$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_ROOT" "$COMMIT_HASH" "$Dev"
+bash "$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_ROOT" "$COMMIT_HASH" "$Dev"
 
 apply_config
 print_config_fragment_summary
