@@ -17,7 +17,7 @@
 2. 执行 `git merge-base main upstream/main` 和 `git log --left-right --cherry-pick main...upstream/main`，检查提交与文件清单。
 3. 从本仓库 `main` 建立形如 `sync/upstream-YYYY-MM-DD` 的同步分支。
 4. 以 `upstream/main` 为第二父提交，创建真正的双亲 merge commit；遇到冲突时保留本文件的本地行为，并通过测试。
-5. 合并前必须检查所有 workflow 的 `pull_request` 路径过滤条件。当前 FFmpeg 工作流对 `wrt_core/deconfig/**`、`wrt_core/modules/**` 和 `build.sh` 的变更会启动完整 FFmpeg 构建，普通维护 PR 可能意外触发昂贵构建。未明确计划编译前，不要发起会命中这些条件的 PR；应先把 FFmpeg 构建改为手动/显式选择，或使用本仓库维护的静态检查和回归测试流程后再合并。
+5. 合并前必须检查所有 workflow 的 `pull_request` 路径过滤条件。FFmpeg 验证应使用独立的 Kconfig-only smoke workflow：只克隆目标源码、更新 packages feed、应用配方补丁、加载目标配置并运行 `make defconfig`；不得因为普通配置 PR 自动触发 `make download`、FFmpeg 编译或固件编译。完整构建仅在明确要求时手动启动。
 6. 合并后验证 `upstream/main` 已成为本仓库 `main` 的祖先，并确认 Compare 中本仓库不再落后于上游。
 7. 记录本次上游 SHA、纳入/延后/拒绝的变更以及测试结果。
 
@@ -31,7 +31,7 @@
 
 - `wrt_core/deconfig/common/re_ss_01_custom.config` 是京东云 IPQ60xx 的定制包片段。
 - `jdcloud_ipq60xx_immwrt.ini` 与 `jdcloud_ipq60xx_libwrt.ini` 默认包含 `re_ss_01_custom`。
-- 其中包括 OpenClash、dufs、Cloudflare Tunnel、Samba4、存储挂载、Docker / Dockerman、独立 Docker CLI 包及 `shadow-useradd`。FFmpeg 未来计划作为固件内插件加入，暂不启用独立 IPK 方案。
+- 其中包括 OpenClash、dufs、Cloudflare Tunnel、Samba4、存储挂载、Docker / Dockerman、独立 Docker CLI 包及 `shadow-useradd`。FFmpeg 作为独立 IPK 的旧方案已取消；目前只在两个 JDCloud IPQ60xx profile 中按 packages feed 版本选择精简固件内配置。
 - 不要把该片段重新变回未默认启用的 optional fragment，也不要只为 RE-SS-01 以外的设备随意删除该共享选择。
 
 ### 2.2 custom_feed 的本地插件集合
@@ -56,7 +56,7 @@ FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东�
 - LibWrt 25.12：ffmpeg_libwrt.config 选择旧配方的 ffmpeg-custom、ffprobe-custom、libffmpeg-custom。
 - 两个 IPQ60xx INI 分别引用与 packages feed 版本匹配的配置片段，不能互换。
 
-功能边界按 yt-dlp 后处理设计：保留 MP4/M4A、Matroska/MKV、WebM、MPEG-TS、AVI、OGG 等常见容器的读取/封装，支持视频与音频流无损合并（stream copy），并保留 AAC、MP3、Opus、FLAC、ALAC、Vorbis 等常见音频解码，以及 AAC/MP3/Opus/PCM 音频输出。该方案不负责视频转码：不启用 H.264/HEVC 软件编解码、x264/FDK-AAC、AV1、视频滤镜或硬件解码。
+功能边界按 yt-dlp 后处理设计：保留 MP4/M4A、Matroska/MKV、WebM、MPEG-TS、AVI、OGG、WAV、FLAC 等常见容器的读取/封装，支持视频与音频流无损合并（stream copy），并保留 AAC、MP3、Opus、FLAC、ALAC、Vorbis 等常见音频解码，以及 AAC、FLAC、WAV/PCM、MP3、Opus 音频输出。该方案不负责视频转码：不启用 H.264/HEVC 软件编解码、x264/FDK-AAC、AV1、视频滤镜或硬件解码。
 
 依赖与体积控制：
 
@@ -67,7 +67,12 @@ FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东�
 
 跨 CPU 扩展：FFmpeg 上游配方会按 ARCH、CPU_TYPE 调整 ARM/NEON、AArch64、x86 等编译参数，因而技术上可移植到其他 CPU 平台；但 FFmpeg 和其共享库对小容量固件的体积与性能开销明显，不应加入全局 compile_base.config 或 GENERAL.txt。当前先限制在 IPQ60xx。后续可优先评估 IPQ807x、IPQ95xx、MediaTek Filogic、Rockchip ARMv8 与 x86_64，并按各设备 RootFS/闪存空间做实机验证；低端 MIPS/32 位平台不默认启用。
 
-目前仅完成配置、配方兼容补丁和静态测试；未启动固件编译，也未测得最终镜像增量。合并前仍需分别对 ImmortalWrt master 和 LibWrt 25.12 执行配置解析，构建后再记录 FFmpeg IPK 和固件实际体积、依赖闭包及 yt-dlp 实机测试结果。
+**Kconfig-only 实际验证已通过（2026-12-19）：**
+
+- `wrt_release`：ImmortalWrt master 与 LibWrt 25.12 两个矩阵任务均完成真实 packages feed 更新、配方补丁、`make defconfig` 和最终 FFmpeg 包/组件选择核验。Workflow：`https://github.com/pxianghui/wrt_release/actions/runs/50466444121`；同提交仓库回归：`https://github.com/pxianghui/wrt_release/actions/runs/50466444107`。
+- `OpenWRT-VIKINGYFY`：真实 ImmortalWrt `owrt` packages feed 更新、配方补丁及 `make defconfig` 通过；最终配置确认 RE-CS-02 与 RE-SS-01 两个 JDCloud 设备选择仍保留。Workflow：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390352`；同提交 WRT-TEST：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390461`。
+
+以上仅验证 Kconfig 解析与组件选择；**未运行 `make download`，未编译 FFmpeg，也未编译固件**。最终 IPK/固件体积、运行时依赖闭包和 RE-SS-01 上的 yt-dlp 实机合并/音频提取测试仍待完成。
 ### 2.4 网络与存储组件
 
 保留 VNT2、OpenClash 相关配置、Dockerman 与独立 `docker=m` CLI 的依赖拆分，以及 Samba4 / block-mount 等面向实际路由器存储的设置。不要为了匹配上游包清单而将这些组件从定制配置或验证流程中移除。
