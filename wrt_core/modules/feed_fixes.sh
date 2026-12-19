@@ -186,12 +186,6 @@ update_oaf_deconfig() {
     fi
 }
 
-fix_easytier_mk() {
-    local mk_path="$(get_custom_feed_worktree_dir)/luci-app-easytier/easytier/Makefile"
-    if [ -f "$mk_path" ]; then
-        sed -i 's/!@(mips||mipsel)/!TARGET_mips \&\& !TARGET_mipsel/g' "$mk_path"
-    fi
-}
 
 fix_compile_coremark() {
     local file="$BUILD_DIR/feeds/packages/utils/coremark/Makefile"
@@ -254,9 +248,3 @@ fix_cups_libcups_avahi_depends() {
     return 0
 }
 
-fix_easytier_lua() {
-    local file_path="$(get_custom_feed_package_dir)/luci-app-easytier/luasrc/model/cbi/easytier.lua"
-    if [ -f "$file_path" ]; then
-        sed -i 's/util.pcdata/xml.pcdata/g' "$file_path"
-    fi
-}

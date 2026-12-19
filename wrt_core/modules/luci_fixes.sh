@@ -14,9 +14,21 @@ update_menu_location() {
         sed -i 's/nas/services/g' "$samba4_path"
     fi
 
-    local tailscale_path="$(get_custom_feed_worktree_dir)/luci-app-tailscale/root/usr/share/luci/menu.d/luci-app-tailscale.json"
-    if [ -d "$(dirname "$tailscale_path")" ] && [ -f "$tailscale_path" ]; then
-        sed -i 's/services/vpn/g' "$tailscale_path"
+}
+
+fix_usteer_nginx_ubus() {
+    local luci_dir="$BUILD_DIR/feeds/luci"
+    local patch_file="$BASE_PATH/patches/luci-app-usteer-nginx-ubus.patch"
+    local -a patch_args=(--fuzz=0 -d "$luci_dir" -p1)
+
+    [[ -d "$luci_dir/applications/luci-app-usteer" ]] || return 0
+    if patch "${patch_args[@]}" --reverse --force --dry-run < "$patch_file" >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! patch "${patch_args[@]}" --batch --forward --dry-run < "$patch_file" ||
+       ! patch "${patch_args[@]}" --batch --forward --no-backup-if-mismatch < "$patch_file"; then
+        echo "错误：无法应用 luci-app-usteer 的 nginx-mod-ubus 兼容补丁" >&2
+        return 1
     fi
 }
 

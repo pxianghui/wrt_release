@@ -96,6 +96,13 @@ install_custom_feed
 cmp "$ROOT/tests/fixtures/homeproxy.Makefile" custom_feed/luci-app-homeproxy/Makefile
 cmp "$ROOT/tests/fixtures/adguardhome.Makefile" custom_feed/luci-app-adguardhome/Makefile
 cmp "$ROOT/tests/fixtures/tcping.Makefile" custom_feed/tcping/Makefile
+for package in luci-app-openclash luci-app-vnt2cli nikki luci-app-nikki mihomo-meta; do
+    [[ -d "custom_feed/$package" ]] || {
+        echo "FAIL: required fork package missing from custom_feed: $package" >&2
+        exit 1
+    }
+done
+echo "PASS: fork-owned OpenClash, VNT2 and Nikki packages remain in custom_feed"
 git -C custom_feed/luci-app-homeproxy log -1 --format=%ct
 git -C custom_feed/luci-app-adguardhome log -1 --format=%ct
 for package in luci-app-homeproxy luci-app-adguardhome; do
@@ -116,7 +123,7 @@ done < <(declare -f stage_pre_install_source_fixes |
 stage_pre_install_source_fixes
 install_feeds
 verify_custom_feed_installed_paths
-for package in luci-app-homeproxy luci-app-adguardhome tcping; do
+for package in luci-app-homeproxy luci-app-openclash luci-app-vnt2cli luci-app-adguardhome tcping; do
     grep -qx "Package: $package" feeds/custom_feed.index
 done
 awk '/^Package: / { on = ($2 == "libcups") } on && /^Depends:/ { print }' \

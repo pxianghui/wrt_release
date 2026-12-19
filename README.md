@@ -57,7 +57,7 @@ ADD_CONFIG_FRAGMENTS=docker_deps ./build.sh gemtek_w1701k_immwrt config_preview
 REMOVE_CONFIG_FRAGMENTS=proxy ./build.sh x64_immwrt config_preview
 ```
 
-GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` 输入项，语义与上述环境变量一致。
+GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` 输入项，语义与上述环境变量一致。GitHub Actions runner 在检测到启用包依赖 `rust/host` 时，会尝试复用与 feeds 中 Rust 版本匹配的 Rustup host 工具链；检测失败或工具链不可用时会保留原始源码编译路径。此优化只在 Actions 环境启用，不改变本地手动构建。
 
 编译完成后，脚本会从 `<BUILD_DIR>/bin/targets/` 收集固件文件到仓库根目录的 `firmware/`。每次完整构建前会清理旧的目标固件文件，`firmware/Packages.manifest` 会被移除。
 
@@ -135,7 +135,7 @@ LuCI 主题当前统一使用 Vantage：`wrt_core/deconfig/common/compile_base.c
 https://github.com/kenzok8/small-package.git
 ```
 
-HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不再先取 small-package 再覆盖。HomeProxy 和 AdGuardHome 保留浅克隆 Git 元数据，供 LuCI 生成版本；CUPS 依赖修正在最终 feeds 索引更新前完成。
+HomeProxy、AdGuardHome LuCI 和 TCPing 直接从各自指定仓库同步，不再先取 small-package 再覆盖。HomeProxy 和 AdGuardHome 保留浅克隆 Git 元数据，供 LuCI 生成版本；CUPS 依赖修正在最终 feeds 索引更新前完成。OpenClash、Nikki、VNT2 等本仓库启用的插件也由 custom_feed 单独同步并执行路径校验，因此不能直接套用上游删除未使用 feed 源的整段改动。
 
 相关增删和同步逻辑位于 `wrt_core/update.sh` 编排的 `wrt_core/modules/` 静态阶段。配置片段只选择 Kconfig，不负责 clone 仓库、修改 feeds 或安装 feeds。
 
@@ -170,3 +170,7 @@ uci commit fwx
 ```
 
 命令执行完成后，OAF 即完成首次初始化并启动。
+
+## 10. 上游同步与本地定制
+
+本仓库是基于上游 `ZqinKing/wrt_release` 的长期定制分支。上游同步流程、必须保留的功能边界、验证方法及冲突处理规则见 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)。同步时应合并上游提交历史，并保留本地插件与构建工作流；不要用上游同名文件整份覆盖本地定制。

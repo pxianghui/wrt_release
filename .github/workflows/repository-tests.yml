@@ -1,0 +1,57 @@
+name: Repository Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.sh'
+      - 'wrt_core/**'
+      - 'tests/**'
+      - '.github/workflows/repository-tests.yml'
+      - 'README.md'
+      - 'UPSTREAM_SYNC.md'
+      - 'build_ffmpeg.sh'
+      - 'FFMPEG_BUILD.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-and-unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check shell syntax
+        shell: bash
+        run: |
+          find . -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+      - name: Test feed synchronization helpers
+        run: bash tests/feed_sync.sh
+
+      - name: Test legacy and current temperature readers
+        run: bash tests/tempinfo.sh
+
+      - name: Test usteer nginx/ubus compatibility
+        run: bash tests/usteer.sh
+
+      - name: Test Rust host toolchain fallback and cleanup
+        run: bash tests/rust_host_prebuilt.sh
+
+      - name: Verify fork-specific synchronization boundaries
+        run: bash tests/fork_invariants.sh
