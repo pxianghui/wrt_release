@@ -14,6 +14,7 @@ REPO_URL=$1
 REPO_BRANCH=$2
 BUILD_DIR=$3
 COMMIT_HASH=$4
+TARGET_PROFILE=${5:-}
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 BASE_PATH=${BASE_PATH:-$SCRIPT_DIR}
@@ -42,6 +43,7 @@ source "$SCRIPT_DIR/modules/verify.sh"
 source "$SCRIPT_DIR/modules/docker.sh"
 source "$SCRIPT_DIR/modules/source_sync.sh"
 source "$SCRIPT_DIR/modules/feed_fixes.sh"
+source "$SCRIPT_DIR/modules/ffmpeg.sh"
 source "$SCRIPT_DIR/modules/target_fixes.sh"
 source "$SCRIPT_DIR/modules/netfilter_fixes.sh"
 source "$SCRIPT_DIR/modules/default_settings.sh"
@@ -128,6 +130,10 @@ stage_feeds_install() {
 
 stage_post_install_package_fixes() {
     # 这里处理已安装到 package/feeds/* 的包和最终一致性检查。
+    # Only the two JDCloud IPQ60xx source profiles use these FFmpeg feed variants.
+    if [[ "$TARGET_PROFILE" == "jdcloud_ipq60xx_immwrt" || "$TARGET_PROFILE" == "jdcloud_ipq60xx_libwrt" ]]; then
+        patch_ffmpeg_component_support
+    fi
     verify_custom_feed_installed_paths
     docker_stack_sync_nftables_compat "$BUILD_DIR" "0"
     update_script_priority

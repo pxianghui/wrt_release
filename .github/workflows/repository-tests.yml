@@ -53,5 +53,9 @@ jobs:
       - name: Test Rust host toolchain fallback and cleanup
         run: bash tests/rust_host_prebuilt.sh
 
+      - name: Validate GitHub Actions workflow YAML
+        run: |
+          ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.yml").each { |path| YAML.parse_file(path); puts "PASS: #{path}" }'
+
       - name: Verify fork-specific synchronization boundaries
         run: bash tests/fork_invariants.sh

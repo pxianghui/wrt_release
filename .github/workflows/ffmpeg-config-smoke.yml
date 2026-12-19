@@ -1,0 +1,183 @@
+name: FFmpeg Configuration Smoke Test
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "wrt_core/ci/patch_ffmpeg_components.py"
+      - "wrt_core/deconfig/common/ffmpeg_*.config"
+      - "wrt_core/compilecfg/jdcloud_ipq60xx_*.ini"
+      - ".github/workflows/ffmpeg-config-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  config-smoke:
+    name: Real Kconfig - ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    concurrency:
+      group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - model: immortalwrt-master
+            source_repo: VIKINGYFY/immortalwrt
+            source_branch: owrt
+            config_fragment: ffmpeg_immwrt
+            device_config: jdcloud_ipq60xx_immwrt
+            recipe_generation: modern
+          - model: libwrt-25.12
+            source_repo: LiBwrt/LibWrt
+            source_branch: 25.12-nss
+            config_fragment: ffmpeg_libwrt
+            device_config: jdcloud_ipq60xx_libwrt
+            recipe_generation: legacy
+
+    steps:
+      - name: Checkout configuration repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Kconfig build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bison flex gawk gettext git libncurses-dev \
+            libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev \
+            file wget perl
+
+      - name: Clone exact target source branch
+        run: |
+          git clone --depth=1 --single-branch \
+            --branch "${{ matrix.source_branch }}" \
+            "https://github.com/${{ matrix.source_repo }}.git" ./wrt
+
+      - name: Update packages feed and patch the real FFmpeg recipe
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          ./scripts/feeds update packages
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/patch_ffmpeg_components.py" \
+            ./feeds/packages/multimedia/ffmpeg
+          for flag in --enable-swresample --disable-avdevice --disable-avfilter --disable-swscale \
+                      --enable-bsf=aac_adtstoasc --enable-bsf=h264_mp4toannexb --enable-bsf=hevc_mp4toannexb; do
+            grep -Fq -- "$flag" ./feeds/packages/multimedia/ffmpeg/Makefile || {
+              echo "::error::FFmpeg recipe flag missing: $flag"
+              exit 1
+            }
+          done
+          if [[ "${{ matrix.recipe_generation }}" == "legacy" ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          makefile = Path("feeds/packages/multimedia/ffmpeg/Makefile").read_text()
+          dev = makefile.split("define Build/InstallDev/custom", 1)[1].split("endef", 1)[0]
+          runtime = makefile.split("define Package/libffmpeg-custom/install", 1)[1].split("endef", 1)[0]
+          custom_rules = dev + runtime
+          assert "libavdevice" not in custom_rules, "custom variant still stages libavdevice"
+          assert "libavfilter" not in custom_rules, "custom variant still stages libavfilter"
+          assert "libswresample" in custom_rules, "custom variant lost libswresample"
+          PY
+          fi
+          ./scripts/feeds install -p packages -a -f
+
+      - name: Resolve IPQ60xx and FFmpeg Kconfig only
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/${{ matrix.device_config }}.config" > .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/${{ matrix.config_fragment }}.config" >> .config
+          make defconfig
+
+      - name: Verify final package and component selections
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          CONFIG=.config
+          grep -Fxq "CONFIG_TARGET_qualcommax=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_qualcommax_ipq60xx=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_MULTI_PROFILE=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02=y" "$CONFIG"
+
+          case "${{ matrix.recipe_generation }}" in
+            modern)
+              packages=(ffmpeg ffprobe libffmpeg libopus lame-lib libbz2 zlib libatomic)
+              options=(
+                CONFIG_FFMPEG_PROGRAMS=y
+                CONFIG_FFMPEG_SELECT_COMPONENTS=y
+                CONFIG_FFMPEG_OPTIMIZE_SIZE=y
+                CONFIG_FFMPEG_TLS_NONE=y
+                CONFIG_FFMPEG_ENCODER_aac=y
+                CONFIG_FFMPEG_ENCODER_flac=y
+                CONFIG_FFMPEG_MUXER_aac=y
+                CONFIG_FFMPEG_MUXER_flac=y
+                CONFIG_FFMPEG_MUXER_wav=y
+                CONFIG_FFMPEG_MUXER_matroska=y
+                CONFIG_FFMPEG_MUXER_webm=y
+                CONFIG_FFMPEG_PROTOCOL_file=y
+                CONFIG_FFMPEG_PROTOCOL_pipe=y
+              )
+              disabled=(
+                CONFIG_FFMPEG_GPL CONFIG_FFMPEG_VERSION3 CONFIG_FFMPEG_NONFREE
+                CONFIG_FFMPEG_TLS_GNUTLS CONFIG_FFMPEG_TLS_OPENSSL CONFIG_FFMPEG_TLS_MBEDTLS
+                CONFIG_FFMPEG_LIBDRM CONFIG_FFMPEG_V4L2_M2M CONFIG_FFMPEG_V4L2_REQUEST
+                CONFIG_FFMPEG_LIBV4L2 CONFIG_FFMPEG_LIBX264 CONFIG_FFMPEG_FDK_AAC
+              )
+              ;;
+            legacy)
+              packages=(ffmpeg-custom ffprobe-custom libffmpeg-custom libopus lame-lib libbz2 zlib libatomic)
+              options=(
+                CONFIG_FFMPEG_CUSTOM_PROGRAMS=y
+                CONFIG_FFMPEG_CUSTOM_SELECT_libopus=y
+                CONFIG_FFMPEG_CUSTOM_SELECT_libmp3lame=y
+                CONFIG_FFMPEG_CUSTOM_ENCODER_aac=y
+                CONFIG_FFMPEG_CUSTOM_ENCODER_flac=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_aac=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_flac=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_wav=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_matroska=y
+                CONFIG_FFMPEG_CUSTOM_MUXER_webm=y
+                CONFIG_FFMPEG_CUSTOM_PARSER_opus=y
+                CONFIG_FFMPEG_CUSTOM_PROTOCOL_file=y
+                CONFIG_FFMPEG_CUSTOM_PROTOCOL_pipe=y
+              )
+              disabled=(
+                CONFIG_FFMPEG_CUSTOM_GPL CONFIG_FFMPEG_CUSTOM_GPLV3
+                CONFIG_FFMPEG_CUSTOM_NONFREE
+                CONFIG_FFMPEG_CUSTOM_DECODER_h264 CONFIG_FFMPEG_CUSTOM_DECODER_hevc
+                CONFIG_FFMPEG_CUSTOM_PROTOCOL_http CONFIG_FFMPEG_CUSTOM_PROTOCOL_tcp
+                CONFIG_FFMPEG_CUSTOM_PROTOCOL_udp
+              )
+              ;;
+          esac
+
+          for package in "${packages[@]}"; do
+            grep -Fxq "CONFIG_PACKAGE_${package}=y" "$CONFIG" || {
+              echo "::error::missing package selection: ${package}"
+              grep -E "^# CONFIG_PACKAGE_${package} is not set$|^CONFIG_PACKAGE_${package}=" "$CONFIG" || true
+              exit 1
+            }
+          done
+
+          for option in "${options[@]}"; do
+            grep -Fxq "$option" "$CONFIG" || {
+              echo "::error::missing FFmpeg option: $option"
+              grep -E "^# ${option%%=*} is not set$|^${option%%=*}=" "$CONFIG" || true
+              exit 1
+            }
+          done
+
+          for option in "${disabled[@]}"; do
+            if grep -Fxq "${option}=y" "$CONFIG"; then
+              echo "::error::unexpected optional FFmpeg feature enabled: ${option}"
+              exit 1
+            fi
+          done
+
+          echo "PASS: ${{ matrix.model }} real make defconfig resolved the lean FFmpeg configuration."
+          echo "No FFmpeg package compilation or firmware compilation was started."
