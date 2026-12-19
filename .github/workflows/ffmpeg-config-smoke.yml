@@ -13,15 +13,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
-  cancel-in-progress: true
-
 jobs:
   config-smoke:
     name: Real Kconfig - ${{ matrix.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    concurrency:
+      group: ffmpeg-config-smoke-${{ github.event.pull_request.number }}-${{ matrix.model }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -30,11 +29,13 @@ jobs:
             source_repo: VIKINGYFY/immortalwrt
             source_branch: owrt
             config_fragment: ffmpeg_immwrt
+            device_config: jdcloud_ipq60xx_immwrt
             recipe_generation: modern
           - model: libwrt-25.12
             source_repo: LiBwrt/LibWrt
             source_branch: 25.12-nss
             config_fragment: ffmpeg_libwrt
+            device_config: jdcloud_ipq60xx_libwrt
             recipe_generation: legacy
 
     steps:
@@ -68,10 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           cd ./wrt
-          cat > .config <<'EOF'
-          CONFIG_TARGET_qualcommax=y
-          CONFIG_TARGET_qualcommax_ipq60xx=y
-          EOF
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/${{ matrix.device_config }}.config" > .config
           cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/${{ matrix.config_fragment }}.config" >> .config
           make defconfig
 
@@ -83,6 +81,9 @@ jobs:
           CONFIG=.config
           grep -Fxq "CONFIG_TARGET_qualcommax=y" "$CONFIG"
           grep -Fxq "CONFIG_TARGET_qualcommax_ipq60xx=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_MULTI_PROFILE=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y" "$CONFIG"
+          grep -Fxq "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02=y" "$CONFIG"
 
           case "${{ matrix.recipe_generation }}" in
             modern)
