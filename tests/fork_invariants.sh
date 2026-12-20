@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CORE="$ROOT/wrt_core"
 
+[[ -x "$ROOT/build.sh" ]] || { echo "FAIL: build.sh must remain executable" >&2; exit 1; }
+[[ -x "$CORE/update.sh" ]] || { echo "FAIL: update.sh must remain executable" >&2; exit 1; }
+
 fail() {
     echo "FAIL: $*" >&2
     exit 1
