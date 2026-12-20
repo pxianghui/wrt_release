@@ -17,7 +17,7 @@
 2. 执行 `git merge-base main upstream/main` 和 `git log --left-right --cherry-pick main...upstream/main`，检查提交与文件清单。
 3. 从本仓库 `main` 建立形如 `sync/upstream-YYYY-MM-DD` 的同步分支。
 4. 以 `upstream/main` 为第二父提交，创建真正的双亲 merge commit；遇到冲突时保留本文件的本地行为，并通过测试。
-5. 合并前必须检查所有 workflow 的 `pull_request` 路径过滤条件。当前 FFmpeg 工作流对 `wrt_core/deconfig/**`、`wrt_core/modules/**` 和 `build.sh` 的变更会启动完整 FFmpeg 构建，普通维护 PR 可能意外触发昂贵构建。未明确计划编译前，不要发起会命中这些条件的 PR；应先把 FFmpeg 构建改为手动/显式选择，或使用本仓库维护的静态检查和回归测试流程后再合并。
+5. 合并前必须检查所有 workflow 的 `pull_request` 路径过滤条件。FFmpeg 验证应使用独立的 Kconfig-only smoke workflow：只克隆目标源码、更新 packages feed、应用配方补丁、加载目标配置并运行 `make defconfig`；不得因为普通配置 PR 自动触发 `make download`、FFmpeg 编译或固件编译。完整构建仅在明确要求时手动启动。
 6. 合并后验证 `upstream/main` 已成为本仓库 `main` 的祖先，并确认 Compare 中本仓库不再落后于上游。
 7. 记录本次上游 SHA、纳入/延后/拒绝的变更以及测试结果。
 
@@ -31,7 +31,7 @@
 
 - `wrt_core/deconfig/common/re_ss_01_custom.config` 是京东云 IPQ60xx 的定制包片段。
 - `jdcloud_ipq60xx_immwrt.ini` 与 `jdcloud_ipq60xx_libwrt.ini` 默认包含 `re_ss_01_custom`。
-- 其中包括 OpenClash、dufs、Cloudflare Tunnel、Samba4、存储挂载、Docker / Dockerman、独立 Docker CLI 包及 `shadow-useradd`。FFmpeg 未来计划作为固件内插件加入，暂不启用独立 IPK 方案。
+- 其中包括 OpenClash、dufs、Cloudflare Tunnel、Samba4、存储挂载、Docker / Dockerman、独立 Docker CLI 包及 `shadow-useradd`。FFmpeg 作为独立 IPK 的旧方案已取消；目前只在两个 JDCloud IPQ60xx profile 中按 packages feed 版本选择精简固件内配置。
 - 不要把该片段重新变回未默认启用的 optional fragment，也不要只为 RE-SS-01 以外的设备随意删除该共享选择。
 
 ### 2.2 custom_feed 的本地插件集合
@@ -47,21 +47,37 @@
 
 上游删减 `custom_feed.sh` 中“未使用包”时，不能直接整文件替换。只有先确认本仓库所有设备配置、脚本、workflow 和测试都不再引用相应包，才可以逐项移除。不要因为某个包暂时未出现在一份设备配置里，就自动删掉其他设备或用户工作流依赖。
 
-### 2.3 FFmpeg 固件内集成（后续任务）
+### 2.3 FFmpeg 精简固件集成（IPQ60xx）
 
-独立 FFmpeg IPK 方案已取消：
-- Draft PR #1 已于 2026-12-19 关闭，未合并。
-- 主线移除了 `.github/workflows/build_ffmpeg.yml` 独立构建 workflow。
-- 已从 `re_ss_01_custom.config` 删除 `CONFIG_PACKAGE_ffmpeg=m`，不再为独立 IPK 构建选择 FFmpeg。
+FFmpeg 已从全局构建配置移除独立模块选择，并改为只在京东云 IPQ60xx 固件配置中内置：
 
-后续目标是将 FFmpeg 作为常规固件插件加入两个构建仓库的 IPQ60xx 插件配置：
-- `pxianghui/wrt_release`：`wrt_core/deconfig/common/re_ss_01_custom.config`
-- `pxianghui/OpenWRT-VIKINGYFY`：`Config/IPQ60XX-PACKAGES.txt`
+- compile_base.config 不再设置 CONFIG_PACKAGE_ffmpeg=m，避免所有设备都编译 FFmpeg。
+- VIKINGYFY ImmortalWrt：ffmpeg_immwrt.config 选择 ffmpeg、ffprobe、libffmpeg。
+- LibWrt 25.12：ffmpeg_libwrt.config 选择旧配方的 ffmpeg-custom、ffprobe-custom、libffmpeg-custom。
+- 两个 IPQ60xx INI 分别引用与 packages feed 版本匹配的配置片段，不能互换。
 
-在启用 `CONFIG_PACKAGE_ffmpeg=y` 前，必须先确认目标分支的 FFmpeg Makefile、Kconfig 选项和依赖。当前 OpenWrt 25.12 packages feed 的标准 `ffmpeg` 包依赖 `libffmpeg-full`；该库默认还会引入 ALSA、GnuTLS，并可能引入 libv4l、Opus、LAME 或其他音频/视频组件，固件体积和依赖与之前定制的独立 IPK 不同。因此不能简单把旧的 `m` 改成 `y` 就认为集成完成。
+功能边界按 yt-dlp 后处理设计：保留 MP4/M4A、Matroska/MKV、WebM、MPEG-TS、AVI、OGG、WAV、FLAC 等常见容器的读取/封装，支持视频与音频流无损合并（stream copy），并保留 AAC、MP3、Opus、FLAC、ALAC、Vorbis 等常见音频解码，以及 AAC、FLAC、WAV/PCM、MP3、Opus 音频输出。该方案不负责视频转码：不启用 H.264/HEVC 软件编解码、x264/FDK-AAC、AV1、视频滤镜或硬件解码。
 
-正式加入前应确定所需功能（视频合并、常见容器、音频编码等），评估 IPQ60xx 固件空间和依赖，优先选择体积可控的配置；再在两个仓库统一配置、检查 `make defconfig` 最终选择，并通过实际构建和设备验证。未完成评估前保持 FFmpeg 不进入默认固件。
+依赖与体积控制：
 
+- 不启用 ALSA、SDL、V4L2、DRM、采集设备、FFmpeg TLS/HTTPS、GnuTLS/OpenSSL 后端或内核模块；额外关闭 `libavdevice`、`libavfilter` 和 `libswscale`，不为本方案构建采集、滤镜和缩放子系统。
+- 只保留 `libopus`、`lame-lib` 两个外部编码库；`zlib`、`libbz2` 用于常见容器/压缩轨道兼容。`libswresample` 是保留的 FFmpeg 内部共享库，用于音频采样格式转换，不增加第三方运行库。
+- 当前预计的运行时依赖闭包：新版 `ffmpeg`、`ffprobe`、`libffmpeg`、`libopus`、`lame-lib`、`libbz2`、`zlib`、`libatomic`；旧版使用对应的 `ffmpeg-custom`、`ffprobe-custom`、`libffmpeg-custom`，其余共享依赖相同。该清单需以 package-only 编译产出的 IPK control 元数据再次核实，不能当作已实测结果。
+- yt-dlp 自身负责 HTTPS 下载，FFmpeg 只处理本地下载文件，因此 FFmpeg 的 HTTP/TLS 协议栈不是必需依赖。
+- 构建配方补丁在 feeds/packages/multimedia/ffmpeg 安装后、make defconfig 前执行，按新版/旧版配方识别不同 Kconfig 命名，并加入缺失的 AAC/FLAC encoder、AAC/FLAC/WAV/Matroska/WebM muxer、旧版 Opus parser 和 libswresample。补丁器对未知配方结构会失败退出，且有幂等自测。
+
+跨 CPU 扩展：FFmpeg 上游配方会按 ARCH、CPU_TYPE 调整 ARM/NEON、AArch64、x86 等编译参数，因而技术上可移植到其他 CPU 平台；但 FFmpeg 和其共享库对小容量固件的体积与性能开销明显，不应加入全局 compile_base.config 或 GENERAL.txt。当前先限制在 IPQ60xx。后续可优先评估 IPQ807x、IPQ95xx、MediaTek Filogic、Rockchip ARMv8 与 x86_64，并按各设备 RootFS/闪存空间做实机验证；低端 MIPS/32 位平台不默认启用。
+
+**Kconfig-only 实际验证已通过（2026-12-19）：**
+
+- `wrt_release`：ImmortalWrt master 与 LibWrt 25.12 两个矩阵任务均完成真实 packages feed 更新、配方补丁、`make defconfig` 和最终 FFmpeg 包/组件选择核验。Workflow：`https://github.com/pxianghui/wrt_release/actions/runs/50466444121`；同提交仓库回归：`https://github.com/pxianghui/wrt_release/actions/runs/50466444107`。
+- `OpenWRT-VIKINGYFY`：真实 ImmortalWrt `owrt` packages feed 更新、配方补丁及 `make defconfig` 通过；最终配置确认 RE-CS-02 与 RE-SS-01 两个 JDCloud 设备选择仍保留。Workflow：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390352`；同提交 WRT-TEST：`https://github.com/pxianghui/OpenWRT-VIKINGYFY/actions/runs/50466390461`。
+
+已准备手动 package-only 工作流：`.github/workflows/ffmpeg-package-only.yml`，可选择只构建 ImmortalWrt master、只构建 LibWrt 25.12，或依次构建两者。它会准备 host tools / target toolchain，编译 zlib、bzip2、libopus、LAME 和 FFmpeg 软件包目录；**该工作流仅由 workflow_dispatch 手动触发，不由 PR 自动启动**。
+
+依赖审计已升级为递归分析工具：`wrt_core/ci/audit_ffmpeg_ipk_dependencies.py`（VIKINGYFY 仓库同步为 `Scripts/audit-ffmpeg-ipk-dependencies.py`）。它从 FFmpeg、ffprobe、共享库及 Opus/LAME 支持包出发，读取 IPK control、构建目录 `Packages` 索引和 `staging_dir/*/pkginfo`，解析版本约束、备选依赖与 `Provides` 虚拟包，并生成 `dependency-audit.md`、`dependency-graph.tsv`、`dependency-manifest.json`、`package-summary.tsv` 及依赖 IPK / control 文件。审计区分已收集 IPK、仅能从元数据找到但没有 IPK 产物的依赖，以及无法解析的依赖；出现后两类时会标记 `PARTIAL`，不宣称这是完整的独立依赖包集合。
+
+以上 Kconfig 验证没有编译 FFmpeg 或固件。手动 package-only 工作流虽然已经准备，但**尚未触发**；因此实际 IPK 体积、目标架构下的真实依赖闭包，以及 RE-SS-01 上的 yt-dlp 实机合并/音频提取测试仍待完成。
 ### 2.4 网络与存储组件
 
 保留 VNT2、OpenClash 相关配置、Dockerman 与独立 `docker=m` CLI 的依赖拆分，以及 Samba4 / block-mount 等面向实际路由器存储的设置。不要为了匹配上游包清单而将这些组件从定制配置或验证流程中移除。
@@ -122,7 +138,7 @@ bash tests/fork_invariants.sh
 每次同步还应检查：
 - 两套 JDCloud IPQ60xx profile 仍加载 `re_ss_01_custom`。
 - `custom_feed.sh` 的 OpenClash、HomeProxy、Nikki、VNT2 来源与 `verify.sh` 的安装路径要求一致。
-- FFmpeg 独立 IPK PR #1 已关闭；main 不应再包含独立 FFmpeg workflow 或 `CONFIG_PACKAGE_ffmpeg=m`。固件内集成作为后续单独任务。
+- FFmpeg 不得回到全局 compile_base.config；两个京东云 IPQ60xx INI 必须分别选择版本匹配的 ffmpeg_immwrt / ffmpeg_libwrt 片段，且配方补丁静态自测通过。
 - Vantage 与 usteer patch 可以以零 fuzz 应用，且重复运行不会二次修改。
 - Rust host 优化只在 Actions 环境启用，且 cleanup/fallback 测试通过。
 

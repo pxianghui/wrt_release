@@ -1,0 +1,174 @@
+name: FFmpeg Package-Only Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Select the feed variant to build (no firmware image)"
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - immortalwrt-master
+          - libwrt-25.12
+
+permissions:
+  contents: read
+
+jobs:
+  package-only:
+    name: FFmpeg IPKs - ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    concurrency:
+      group: ffmpeg-package-only-${{ github.run_id }}-${{ matrix.variant }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        variant: ${{ fromJSON(inputs.variant == 'both' && '["immortalwrt-master","libwrt-25.12"]' || format('["{0}"]', inputs.variant)) }}
+
+    steps:
+      - name: Checkout build configuration and FFmpeg patcher
+        uses: actions/checkout@v7.0.1
+
+      - name: Select source feed and matching JDCloud configuration
+        env:
+          SELECTED_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          echo "SELECTED_VARIANT=$SELECTED_VARIANT" >> "$GITHUB_ENV"
+          case "$SELECTED_VARIANT" in
+            immortalwrt-master)
+              echo "SOURCE_REPO=VIKINGYFY/immortalwrt" >> "$GITHUB_ENV"
+              echo "SOURCE_BRANCH=owrt" >> "$GITHUB_ENV"
+              echo "DEVICE_CONFIG=jdcloud_ipq60xx_immwrt" >> "$GITHUB_ENV"
+              echo "FFMPEG_CONFIG=ffmpeg_immwrt" >> "$GITHUB_ENV"
+              ;;
+            libwrt-25.12)
+              echo "SOURCE_REPO=LiBwrt/LibWrt" >> "$GITHUB_ENV"
+              echo "SOURCE_BRANCH=25.12-nss" >> "$GITHUB_ENV"
+              echo "DEVICE_CONFIG=jdcloud_ipq60xx_libwrt" >> "$GITHUB_ENV"
+              echo "FFMPEG_CONFIG=ffmpeg_libwrt" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::unknown FFmpeg package profile: $SELECTED_VARIANT"
+              exit 1
+              ;;
+          esac
+
+      - name: Show runner capacity
+        run: |
+          df -hT
+          df -hi
+          nproc
+          free -h
+
+      - name: Install OpenWrt build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3-dev python3-setuptools \
+            rsync swig unzip zlib1g-dev file wget perl libelf-dev libxml2-utils \
+            xsltproc python3-pyelftools libfuse-dev
+
+      - name: Clone exact source branch and prepare packages feed
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --single-branch \
+            --branch "$SOURCE_BRANCH" \
+            "https://github.com/$SOURCE_REPO.git" ./wrt
+          cd ./wrt
+          ./scripts/feeds update packages
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/patch_ffmpeg_components.py" \
+            ./feeds/packages/multimedia/ffmpeg
+          ./scripts/feeds install -p packages -a -f
+
+      - name: Resolve actual JDCloud IPQ60xx package configuration
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/$DEVICE_CONFIG.config" > .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/compile_base.config" >> .config
+          cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/$FFMPEG_CONFIG.config" >> .config
+          make defconfig
+          cp .config "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT"
+
+      - name: Build host tools and target toolchain only
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          make -j2 tools/install V=s 2>&1 | tee "$GITHUB_WORKSPACE/tools-${{ matrix.variant }}.log"
+          make -j2 toolchain/install V=s 2>&1 | tee "$GITHUB_WORKSPACE/toolchain-${{ matrix.variant }}.log"
+
+      - name: Compile FFmpeg runtime dependencies and FFmpeg packages only
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          mkdir -p "$GITHUB_WORKSPACE/build-logs"
+
+          build_package_group() {
+            local label="$1"
+            shift
+            echo "===== Building package group: $label ====="
+            make -j2 "$@" V=s 2>&1 | tee "$GITHUB_WORKSPACE/build-logs/$label-$SELECTED_VARIANT.log"
+          }
+
+          # Stage the external libraries before configuring FFmpeg.
+          build_package_group zlib \
+            package/libs/zlib/compile package/libs/zlib/install
+          build_package_group bzip2 \
+            package/libs/bzip2/compile package/libs/bzip2/install
+          build_package_group opus \
+            package/feeds/packages/opus/compile package/feeds/packages/opus/install
+          build_package_group lame \
+            package/feeds/packages/lame/compile package/feeds/packages/lame/install
+
+          # This is the only application package directory compiled in this workflow.
+          build_package_group ffmpeg \
+            package/feeds/packages/ffmpeg/compile package/feeds/packages/ffmpeg/install
+
+      - name: Audit the transitive FFmpeg runtime dependency closure
+        env:
+          FFMPEG_VARIANT: ${{ matrix.variant == 'immortalwrt-master' && 'modern' || 'legacy' }}
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          args=(
+            --build-root "$PWD"
+            --artifact-dir "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
+            --required-package libopus
+            --required-package lame-lib
+          )
+          if [[ "$FFMPEG_VARIANT" == "modern" ]]; then
+            args+=(--root-package ffmpeg --root-package ffprobe --root-package libffmpeg)
+          else
+            args+=(--root-package ffmpeg-custom --root-package ffprobe-custom --root-package libffmpeg-custom)
+          fi
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/audit_ffmpeg_ipk_dependencies.py" "${args[@]}"
+          cp "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT" \
+            "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT/final.config"
+
+      - name: Upload FFmpeg IPKs, package control files, logs and final config
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-package-only-${{ matrix.variant }}
+          path: |
+            artifacts/${{ matrix.variant }}/
+            build-logs/
+            tools-${{ matrix.variant }}.log
+            toolchain-${{ matrix.variant }}.log
+            .config.${{ matrix.variant }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Confirm no firmware image build was requested
+        if: success()
+        run: |
+          echo "PASS: only host tools, target toolchain, FFmpeg runtime dependencies and the FFmpeg package directory were built."
+          echo "No target/linux/compile, package/compile, target/install, package/install or world target was invoked."

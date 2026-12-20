@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CORE="$ROOT/wrt_core"
 
+[[ -x "$ROOT/build.sh" ]] || { echo "FAIL: build.sh must remain executable" >&2; exit 1; }
+[[ -x "$CORE/update.sh" ]] || { echo "FAIL: update.sh must remain executable" >&2; exit 1; }
+
 fail() {
     echo "FAIL: $*" >&2
     exit 1
@@ -33,10 +36,38 @@ done
 pass "OpenClash, HomeProxy, Nikki and VNT2 feed sources remain protected"
 
 [[ ! -e "$ROOT/.github/workflows/build_ffmpeg.yml" ]] || fail "obsolete standalone FFmpeg workflow remains"
-if grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/re_ss_01_custom.config"; then
-    fail "obsolete standalone FFmpeg module selection remains"
+if grep -R -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig"; then
+    fail "obsolete standalone FFmpeg module selection remains in firmware configs"
 fi
-pass "Standalone FFmpeg workflow and module selection are removed; firmware integration remains deferred"
+for file in jdcloud_ipq60xx_immwrt.ini jdcloud_ipq60xx_libwrt.ini; do
+    grep -Fq "ffmpeg_" "$CORE/compilecfg/$file" || fail "$file does not select its FFmpeg profile"
+done
+grep -Fq "CONFIG_PACKAGE_ffmpeg=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt FFmpeg CLI missing"
+grep -Fq "CONFIG_PACKAGE_ffprobe=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt ffprobe missing"
+grep -Fq "CONFIG_FFMPEG_MUXER_matroska=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt Matroska muxer missing"
+grep -Fq "CONFIG_FFMPEG_MUXER_aac=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt AAC muxer missing"
+grep -Fq "CONFIG_FFMPEG_MUXER_flac=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt FLAC muxer missing"
+grep -Fq "CONFIG_FFMPEG_MUXER_wav=y" "$CORE/deconfig/common/ffmpeg_immwrt.config" || fail "ImmortalWrt WAV muxer missing"
+grep -Fq "CONFIG_PACKAGE_libffmpeg-custom=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt custom FFmpeg library missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_PROGRAMS=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt FFmpeg/ffprobe programs missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_webm=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt WebM muxer missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_aac=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt AAC muxer missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_flac=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt FLAC muxer missing"
+grep -Fq "CONFIG_FFMPEG_CUSTOM_MUXER_wav=y" "$CORE/deconfig/common/ffmpeg_libwrt.config" || fail "LibWrt WAV muxer missing"
+! grep -Fq "CONFIG_PACKAGE_ffmpeg=m" "$CORE/deconfig/common/compile_base.config" || fail "global FFmpeg module selection remains"
+python3 "$CORE/ci/patch_ffmpeg_components.py" --self-test
+python3 "$CORE/ci/audit_ffmpeg_ipk_dependencies.py" --self-test
+grep -Fq "audit_ffmpeg_ipk_dependencies.py" "$ROOT/.github/workflows/ffmpeg-package-only.yml" || fail "FFmpeg package workflow does not run dependency closure audit"
+for option in --enable-swresample --disable-avdevice --disable-avfilter --disable-swscale; do
+    grep -Fq -- "$option" "$CORE/ci/patch_ffmpeg_components.py" || fail "lean FFmpeg recipe option missing: $option"
+done
+grep -Fq "patch_legacy_install_rules" "$CORE/ci/patch_ffmpeg_components.py" || fail "LibWrt legacy install-rule pruning missing"
+[[ -f "$ROOT/.github/workflows/ffmpeg-package-only.yml" ]] || fail "manual FFmpeg package-only workflow missing"
+grep -Fq "workflow_dispatch:" "$ROOT/.github/workflows/ffmpeg-package-only.yml" || fail "FFmpeg package-only workflow is not manual"
+if grep -Eq '^  (push|pull_request):' "$ROOT/.github/workflows/ffmpeg-package-only.yml"; then
+    fail "FFmpeg package-only workflow must not run automatically"
+fi
+pass "Standalone FFmpeg IPK is retired; IPQ60xx uses trimmed profiles and manual package-only validation"
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
