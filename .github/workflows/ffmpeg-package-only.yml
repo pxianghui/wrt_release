@@ -119,18 +119,19 @@ jobs:
           }
 
           # Stage the external libraries before configuring FFmpeg.
+          # Build only the packages and stage their development files; per-package /install goals are rootfs-only and may not exist for dependency-only packages.
           build_package_group zlib \
-            package/libs/zlib/compile package/libs/zlib/install
+            package/libs/zlib/compile
           build_package_group bzip2 \
-            package/libs/bzip2/compile package/libs/bzip2/install
+            package/libs/bzip2/compile
           build_package_group opus \
-            package/feeds/packages/opus/compile package/feeds/packages/opus/install
+            package/feeds/packages/opus/compile
           build_package_group lame \
-            package/feeds/packages/lame/compile package/feeds/packages/lame/install
+            package/feeds/packages/lame/compile
 
           # This is the only application package directory compiled in this workflow.
           build_package_group ffmpeg \
-            package/feeds/packages/ffmpeg/compile package/feeds/packages/ffmpeg/install
+            package/feeds/packages/ffmpeg/compile
 
       - name: Audit the transitive FFmpeg runtime dependency closure
         env:
