@@ -1,6 +1,11 @@
 name: FFmpeg Package-Only Build
 
 on:
+  push:
+    branches:
+      - ffmpeg-package-retry
+    paths:
+      - ".ffmpeg-package-retry"
   workflow_dispatch:
     inputs:
       variant:
@@ -28,7 +33,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        variant: ${{ fromJSON(inputs.variant == 'both' && '["immortalwrt-master","libwrt-25.12"]' || format('["{0}"]', inputs.variant)) }}
+        variant: ${{ fromJSON((inputs.variant || 'both') == 'both' && '["immortalwrt-master","libwrt-25.12"]' || format('["{0}"]', inputs.variant || 'both')) }}
 
     steps:
       - name: Checkout build configuration and FFmpeg patcher
