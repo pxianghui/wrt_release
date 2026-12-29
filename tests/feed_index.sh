@@ -40,7 +40,7 @@ endef
 EOF
 }
 
-for name in homeproxy adguardhome emmc airoha tcping; do
+for name in homeproxy adguardhome emmc airoha usteer tcping; do
     git init -q -b main "$WORK/repos/$name"
     case "$name" in
         homeproxy|adguardhome)
@@ -50,6 +50,7 @@ for name in homeproxy adguardhome emmc airoha tcping; do
             cp "$ROOT/tests/fixtures/tcping.Makefile" "$WORK/repos/tcping/tcping/Makefile" ;;
         emmc) make_package luci-app-emmc-health "$WORK/repos/$name" ;;
         airoha) make_package luci-app-airoha-npu "$WORK/repos/$name" ;;
+        usteer) make_package luci-app-usteer-plus "$WORK/repos/$name" ;;
     esac
     git -C "$WORK/repos/$name" add .
     git -C "$WORK/repos/$name" -c user.name=QA -c user.email=qa@example.invalid commit -qm snapshot
@@ -63,6 +64,7 @@ git_retry() {
             https://github.com/ZqinKing/luci-app-adguardhome.git) name=adguardhome ;;
             https://github.com/adminchenyu/eMMC-Health.git) name=emmc ;;
             https://github.com/rchen14b/luci-app-airoha-npu.git) name=airoha ;;
+            https://github.com/ZqinKing/luci-app-usteer-plus.git) name=usteer ;;
             https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git) name=tcping ;;
             https://*) echo "Unexpected network access: ${args[$i]}" >&2; return 1 ;;
             *) continue ;;
@@ -123,7 +125,7 @@ done < <(declare -f stage_pre_install_source_fixes |
 stage_pre_install_source_fixes
 install_feeds
 verify_custom_feed_installed_paths
-for package in luci-app-homeproxy luci-app-openclash luci-app-vnt2cli luci-app-adguardhome tcping; do
+for package in luci-app-homeproxy luci-app-openclash luci-app-vnt2cli luci-app-adguardhome luci-app-usteer-plus tcping; do
     grep -qx "Package: $package" feeds/custom_feed.index
 done
 awk '/^Package: / { on = ($2 == "libcups") } on && /^Depends:/ { print }' \
@@ -131,7 +133,7 @@ awk '/^Package: / { on = ($2 == "libcups") } on && /^Depends:/ { print }' \
 cat "$WORK/libcups.depends"
 grep -q '+libavahi-client' "$WORK/libcups.depends"
 grep -Eq '(^|[[:space:]])\+libavahi([[:space:]]|$)' "$WORK/libcups.depends"
-echo "PASS: real feed index includes the three packages and both libcups dependencies"
+echo "PASS: real feed index includes the four packages and both libcups dependencies"
 if [[ -n ${EVIDENCE_DIR:-} ]]; then
     mkdir -p "$EVIDENCE_DIR"
     cp -L feeds/custom_feed.index "$EVIDENCE_DIR/custom_feed.index"
