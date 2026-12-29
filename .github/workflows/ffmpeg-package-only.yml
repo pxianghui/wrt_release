@@ -123,7 +123,7 @@ jobs:
           build_package_group zlib \
             package/libs/zlib/compile
           build_package_group bzip2 \
-            package/libs/bzip2/compile
+            package/utils/bzip2/compile
           build_package_group opus \
             package/feeds/packages/opus/compile
           build_package_group lame \
