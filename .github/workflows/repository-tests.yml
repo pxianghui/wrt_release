@@ -44,6 +44,12 @@ jobs:
       - name: Test feed synchronization helpers
         run: bash tests/feed_sync.sh
 
+      - name: Test NetWiz service restart suppression
+        run: bash tests/netwiz.sh
+
+      - name: Test OpenAppFilter default-off behavior
+        run: bash tests/oaf.sh
+
       - name: Test legacy and current temperature readers
         run: bash tests/tempinfo.sh
 
