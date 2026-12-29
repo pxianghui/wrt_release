@@ -49,8 +49,7 @@ jobs:
           git clone --depth=1 --filter=blob:none --sparse --branch owrt \
             https://github.com/VIKINGYFY/immortalwrt.git "$RUNNER_TEMP/immortalwrt"
           git -C "$RUNNER_TEMP/immortalwrt" sparse-checkout set \
-            include scripts config target package tools toolchain \
-            Makefile rules.mk Config.in
+            include scripts config target package tools toolchain
           bash tests/feed_index.sh "$RUNNER_TEMP/immortalwrt"
 
       - name: Test NetWiz service restart suppression
