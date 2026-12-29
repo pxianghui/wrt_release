@@ -65,6 +65,9 @@ jobs:
       - name: Test usteer nginx/ubus compatibility
         run: bash tests/usteer.sh
 
+      - name: Test VIKINGYFY Wi-Fi patch application
+        run: bash tests/vikingyfy_wifi_patch.sh
+
       - name: Test Rust host toolchain fallback and cleanup
         run: bash tests/rust_host_prebuilt.sh
 
