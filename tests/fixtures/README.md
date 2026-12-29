@@ -52,16 +52,23 @@ against `pbr 1.2.4-2` (where the Netflix user include moved to `.uc`).
 
 The fixture preserves the upstream render block for the nginx-mod-ubus compatibility regression test. The production patch is tested for idempotence and its status-panel behavior by `bash tests/usteer.sh`.
 
-## OpenAppFilter and NetWiz source fixtures
+## OpenAppFilter startup (#231)
 
-- `oaf-appfilter.init`: `destan19/OpenAppFilter` master, commit
-  `282ea051b10a4c0ffc67037d631793b655c50b9d`, source file
-  `open-app-filter/files/appfilter.init`, blob
-  `e309e46b452b9a06c6c8607fb9c8d2828a441991`.
-- `netwiz` and `netwiz_dev`: `huchd0/luci-app-netwiz` master at
-  `e4fab9c191d8c554be87fd9539069cc075a05836`, source files under
-  `luci-app-netwiz/root/usr/libexec/rpcd/`.
+`oaf-appfilter.init` comes from `destan19/OpenAppFilter` master, commit
+`282ea051b10a4c0ffc67037d631793b655c50b9d`, `open-app-filter/files/appfilter.init`,
+blob `e309e46b452b9a06c6c8607fb9c8d2828a441991` (2026-12-21).
+Only trailing whitespace on a blank line was removed. Run `bash tests/oaf.sh`
+to exercise the default configuration and service startup without a router.
 
-These fixtures test zero-fuzz patch application, idempotence, drift rejection,
-and the expected service restart behavior. Run `bash tests/netwiz.sh` and
-`bash tests/oaf.sh`.
+## NetWiz automatic service wakeup (#235)
+
+`huchd0/luci-app-netwiz` master at `e4fab9c191d8c554be87fd9539069cc075a05836`
+(1.7.5, 2026-12-24), under `luci-app-netwiz/root/usr/libexec/rpcd/`:
+
+- `netwiz`: lines 1–4 and 49–78, blob `054d81840ad8217b33456e8affe13194c886d212`.
+- `netwiz_dev`: lines 1–4 and 23–44, blob `d44f6526abdb271b0cccd26b263581a6578feb54`.
+
+These excerpts retain the complete wakeup functions, with whitespace on blank
+lines removed. The final patch suppresses proxy and DHCP-triggered DNS service
+restarts, including all wakeups from `netwiz_dev`. Run `bash tests/netwiz.sh`
+to exercise them against isolated services.
