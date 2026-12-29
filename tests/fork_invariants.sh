@@ -71,8 +71,11 @@ pass "Standalone FFmpeg IPK is retired; IPQ60xx uses trimmed profiles and manual
 
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/usb.config" || fail "USB block-mount missing"
 grep -Fq "CONFIG_PACKAGE_block-mount=y" "$CORE/deconfig/common/emmc.config" || fail "eMMC block-mount missing"
-grep -Fq "CONFIG_PACKAGE_luci-app-usteer=y" "$CORE/deconfig/common/nss.config" || fail "NSS usteer missing"
-grep -Fq "CONFIG_PACKAGE_luci-app-usteer=y" "$CORE/deconfig/common/nssppe.config" || fail "NSS/PPE usteer missing"
+grep -Fq "CONFIG_PACKAGE_luci-app-usteer-plus=y" "$CORE/deconfig/common/nss.config" || fail "NSS usteer-plus missing"
+! grep -Fq "CONFIG_PACKAGE_luci-app-usteer=y" "$CORE/deconfig/common/nss.config" || fail "legacy NSS usteer package remains"
+grep -Fq "CONFIG_PACKAGE_luci-app-usteer-plus=y" "$CORE/deconfig/common/nssppe.config" || fail "NSS/PPE usteer-plus missing"
+! grep -Fq "CONFIG_PACKAGE_luci-app-usteer=y" "$CORE/deconfig/common/nssppe.config" || fail "legacy NSS/PPE usteer package remains"
+grep -Fq "luci-app-usteer-plus" "$CORE/modules/verify.sh" || fail "usteer-plus post-install verification missing"
 grep -Fq "CONFIG_PACKAGE_luci-theme-vantage=y" "$CORE/deconfig/common/compile_base.config" || fail "Vantage theme missing"
 pass "Storage, usteer and Vantage baseline selections remain enabled"
 
