@@ -19,6 +19,7 @@ ROOT_PACKAGES = {
 BASE_RUNTIME = ("libc", "libgcc")
 REQUIRED_SUPPORT = ("libopus", "lame-lib")
 PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
+FFMPEG_OPTION_LINE = re.compile(r"^(?:# )?CONFIG_FFMPEG_LIBDAV1D(?:=.*| is not set)$")
 DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
 
 
@@ -28,6 +29,10 @@ def prepare(text: str, variant: str) -> str:
 
     kept: list[str] = []
     for line in text.splitlines():
+        # FFmpeg Kconfig defaults libdav1d to y. This build targets audio
+        # encoding and container remuxing, so omit AV1 software decoding.
+        if FFMPEG_OPTION_LINE.match(line):
+            continue
         if DEVICE_PROFILE_LINE.match(line):
             continue
 
@@ -45,6 +50,7 @@ def prepare(text: str, variant: str) -> str:
     package_lines = [f"CONFIG_PACKAGE_{name}=y" for name in ROOT_PACKAGES[variant]]
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in BASE_RUNTIME)
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in REQUIRED_SUPPORT)
+    package_lines.append("# CONFIG_FFMPEG_LIBDAV1D is not set")
 
     result = "\n".join(kept).rstrip()
     if result:
@@ -88,6 +94,7 @@ CONFIG_USE_APK=n
 CONFIG_FFMPEG_PROGRAMS=y
 CONFIG_FFMPEG_ENCODER_aac=y
 CONFIG_FFMPEG_MUXER_matroska=y
+CONFIG_FFMPEG_LIBDAV1D=y
 CONFIG_PACKAGE_ffmpeg=y
 CONFIG_PACKAGE_ffprobe=y
 CONFIG_PACKAGE_libffmpeg=y
@@ -107,6 +114,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_lame-lib=y" in modern
     assert "CONFIG_FFMPEG_ENCODER_aac=y" in modern
     assert "CONFIG_FFMPEG_MUXER_matroska=y" in modern
+    assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in modern
+    assert "CONFIG_FFMPEG_LIBDAV1D=y" not in modern
     assert "CONFIG_TARGET_ROOTFS_PARTSIZE=256" in modern
     assert "CONFIG_USE_APK=n" in modern
     assert "CONFIG_PACKAGE_gpio-button-hotplug" not in modern
@@ -121,6 +130,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
     assert "CONFIG_PACKAGE_libc=y" in legacy
     assert "CONFIG_PACKAGE_libgcc=y" in legacy
+    assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in legacy
+    assert "CONFIG_FFMPEG_LIBDAV1D=y" not in legacy
     assert "CONFIG_PACKAGE_ffmpeg=y" not in legacy
     assert prepare(legacy, "legacy") == legacy
     print("PASS: package-only config removes device/kernel packages and preserves target, FFmpeg, libc and libgcc selections")
