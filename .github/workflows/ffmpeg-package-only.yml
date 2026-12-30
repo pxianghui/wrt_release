@@ -133,6 +133,11 @@ jobs:
             make -j2 "$@" V=s 2>&1 | tee "$GITHUB_WORKSPACE/build-logs/$label-$SELECTED_VARIANT.log"
           }
 
+          # Build the target runtime providers before third-party shared
+          # libraries so package dependency scanning can resolve libc/libgcc.
+          build_package_group base-runtime \
+            package/libs/toolchain/compile
+
           # Stage the external libraries before configuring FFmpeg.
           # Build only the packages and stage their development files; per-package /install goals are rootfs-only and may not exist for dependency-only packages.
           build_package_group zlib \
