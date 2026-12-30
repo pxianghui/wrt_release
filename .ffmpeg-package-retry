@@ -1,2 +1,3 @@
 Second one-time trigger: FFmpeg and FFprobe package selections corrected; compile-only goals retained. No firmware image build.
 Third validation trigger: bzip2 target corrected to package/utils/bzip2/compile; package-only build only, no firmware image.
+Fourth validation trigger: re-enable ffmpeg/ffprobe after --disable-everything; isolate package-only config from firmware/kernel selections; upload partial IPKs for audit. No firmware image build.
