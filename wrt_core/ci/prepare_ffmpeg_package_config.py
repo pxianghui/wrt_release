@@ -59,9 +59,12 @@ def prepare(text: str, variant: str) -> str:
         if symbol not in result.splitlines():
             raise ValueError(f"target architecture selection was lost: {symbol}")
 
-    for symbol in ("CONFIG_FFMPEG_PROGRAMS=y",):
-        if symbol not in result.splitlines():
-            raise ValueError(f"required FFmpeg option was lost: {symbol}")
+    required_program_option = (
+        "CONFIG_FFMPEG_PROGRAMS=y" if variant == "modern"
+        else "CONFIG_FFMPEG_CUSTOM_PROGRAMS=y"
+    )
+    if required_program_option not in result.splitlines():
+        raise ValueError(f"required FFmpeg option was lost: {required_program_option}")
 
     forbidden = (
         "CONFIG_PACKAGE_gpio-button-hotplug=",
@@ -109,7 +112,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_TARGET_DEVICE_" not in modern
     assert prepare(modern, "modern") == modern
 
-    legacy = prepare(sample.replace("CONFIG_PACKAGE_ffmpeg=y", "CONFIG_PACKAGE_ffmpeg-custom=y"), "legacy")
+    legacy_sample = sample.replace("CONFIG_FFMPEG_PROGRAMS=y", "CONFIG_FFMPEG_CUSTOM_PROGRAMS=y")
+    legacy = prepare(legacy_sample.replace("CONFIG_PACKAGE_ffmpeg=y", "CONFIG_PACKAGE_ffmpeg-custom=y"), "legacy")
     assert "CONFIG_PACKAGE_ffmpeg-custom=y" in legacy
     assert "CONFIG_PACKAGE_ffprobe-custom=y" in legacy
     assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
