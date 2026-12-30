@@ -83,6 +83,7 @@ jobs:
       - name: Clone exact source branch and prepare packages feed
         run: |
           set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/patch_ffmpeg_components.py" --self-test
           git clone --depth=1 --single-branch \
             --branch "$SOURCE_BRANCH" \
             "https://github.com/$SOURCE_REPO.git" ./wrt
