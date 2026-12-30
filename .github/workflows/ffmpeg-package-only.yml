@@ -100,7 +100,16 @@ jobs:
           cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/compile_base.config" >> .config
           cat "$GITHUB_WORKSPACE/wrt_core/deconfig/common/$FFMPEG_CONFIG.config" >> .config
           make defconfig
-          cp .config "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT"
+          case "$SELECTED_VARIANT" in
+            immortalwrt-master) FFMPEG_PACKAGE_VARIANT=modern ;;
+            libwrt-25.12) FFMPEG_PACKAGE_VARIANT=legacy ;;
+            *) echo "::error::unknown FFmpeg package variant: $SELECTED_VARIANT"; exit 1 ;;
+          esac
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" --self-test
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" \
+            --config .config --variant "$FFMPEG_PACKAGE_VARIANT"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
+          cp .config "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT/package-only.config"
 
       - name: Build host tools and target toolchain only
         run: |
@@ -138,6 +147,22 @@ jobs:
           build_package_group ffmpeg \
             package/feeds/packages/ffmpeg/compile
 
+      - name: Collect partial FFmpeg IPKs for failure analysis
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ./wrt
+          destination="$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
+          mkdir -p "$destination/ipks"
+          if [[ -f .config ]]; then
+            cp .config "$destination/package-only.config"
+          fi
+          if [[ -d bin/packages ]]; then
+            find bin/packages -type f -name '*.ipk' -exec cp --parents {} "$destination/ipks/" \;
+          fi
+          count=$(find "$destination/ipks" -type f -name '*.ipk' | wc -l)
+          echo "Collected $count IPK files, including any partial package outputs."
       - name: Audit the transitive FFmpeg runtime dependency closure
         env:
           FFMPEG_VARIANT: ${{ matrix.variant == 'immortalwrt-master' && 'modern' || 'legacy' }}
@@ -156,8 +181,6 @@ jobs:
             args+=(--root-package ffmpeg-custom --root-package ffprobe-custom --root-package libffmpeg-custom)
           fi
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/audit_ffmpeg_ipk_dependencies.py" "${args[@]}"
-          cp "$GITHUB_WORKSPACE/.config.$SELECTED_VARIANT" \
-            "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT/final.config"
 
       - name: Upload FFmpeg IPKs, package control files, logs and final config
         if: always()
@@ -169,7 +192,6 @@ jobs:
             build-logs/
             tools-${{ matrix.variant }}.log
             toolchain-${{ matrix.variant }}.log
-            .config.${{ matrix.variant }}
           if-no-files-found: warn
           retention-days: 14
 
