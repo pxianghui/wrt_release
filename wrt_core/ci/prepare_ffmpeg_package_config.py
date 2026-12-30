@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Create a minimal OpenWrt .config for an FFmpeg package-only build.
+
+This preserves target/toolchain and FFmpeg component settings but removes
+firmware profile/device package selections that pull unrelated kernel modules
+into package/feeds/packages/ffmpeg/compile.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT_PACKAGES = {
+    "modern": ("ffmpeg", "ffprobe", "libffmpeg"),
+    "legacy": ("ffmpeg-custom", "ffprobe-custom", "libffmpeg-custom"),
+}
+REQUIRED_SUPPORT = ("libopus", "lame-lib")
+PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
+DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
+
+
+def prepare(text: str, variant: str) -> str:
+    if variant not in ROOT_PACKAGES:
+        raise ValueError(f"unsupported FFmpeg package variant: {variant}")
+
+    kept: list[str] = []
+    retained_support: dict[str, str] = {}
+    for line in text.splitlines():
+        if DEVICE_PROFILE_LINE.match(line):
+            continue
+
+        match = PACKAGE_LINE.match(line)
+        if match:
+            package = match.group(1)
+            if package in REQUIRED_SUPPORT and line.startswith("CONFIG_PACKAGE_"):
+                retained_support[package] = line
+            continue
+
+        kept.append(line)
+
+    # The CLI/root packages and the external audio libraries are the only
+    # package selections needed for this package-only build. Their transitive
+    # dependencies remain resolved by OpenWrt package metadata.
+    package_lines = [f"CONFIG_PACKAGE_{name}=y" for name in ROOT_PACKAGES[variant]]
+    package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in REQUIRED_SUPPORT)
+
+    result = "\n".join(kept).rstrip()
+    if result:
+        result += "\n"
+    result += "\n".join(package_lines) + "\n"
+
+    required_non_package = (
+        "CONFIG_TARGET_qualcommax=y",
+        "CONFIG_TARGET_qualcommax_ipq60xx=y",
+    )
+    for symbol in required_non_package:
+        if symbol not in result.splitlines():
+            raise ValueError(f"target architecture selection was lost: {symbol}")
+
+    for symbol in ("CONFIG_FFMPEG_PROGRAMS=y",):
+        if symbol not in result.splitlines():
+            raise ValueError(f"required FFmpeg option was lost: {symbol}")
+
+    forbidden = (
+        "CONFIG_PACKAGE_gpio-button-hotplug=",
+        "CONFIG_PACKAGE_kmod-",
+        "CONFIG_TARGET_DEVICE_",
+    )
+    for prefix in forbidden:
+        if any(line.startswith(prefix) for line in result.splitlines()):
+            raise ValueError(f"package-only config still contains forbidden selection: {prefix}")
+
+    return result
+
+
+def self_test() -> None:
+    sample = """CONFIG_TARGET_qualcommax=y
+CONFIG_TARGET_qualcommax_ipq60xx=y
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y
+CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01="gpio-button-hotplug kmod-ath11k"
+CONFIG_TARGET_ROOTFS_PARTSIZE=256
+CONFIG_USE_APK=n
+CONFIG_FFMPEG_PROGRAMS=y
+CONFIG_FFMPEG_ENCODER_aac=y
+CONFIG_FFMPEG_MUXER_matroska=y
+CONFIG_PACKAGE_ffmpeg=y
+CONFIG_PACKAGE_ffprobe=y
+CONFIG_PACKAGE_libffmpeg=y
+CONFIG_PACKAGE_libopus=y
+CONFIG_PACKAGE_lame-lib=m
+CONFIG_PACKAGE_gpio-button-hotplug=y
+CONFIG_PACKAGE_kmod-ath11k=m
+# CONFIG_PACKAGE_luci-app-dockerman is not set
+"""
+    modern = prepare(sample, "modern")
+    assert "CONFIG_PACKAGE_ffmpeg=y" in modern
+    assert "CONFIG_PACKAGE_ffprobe=y" in modern
+    assert "CONFIG_PACKAGE_libffmpeg=y" in modern
+    assert "CONFIG_PACKAGE_libopus=y" in modern
+    assert "CONFIG_PACKAGE_lame-lib=y" in modern
+    assert "CONFIG_FFMPEG_ENCODER_aac=y" in modern
+    assert "CONFIG_FFMPEG_MUXER_matroska=y" in modern
+    assert "CONFIG_TARGET_ROOTFS_PARTSIZE=256" in modern
+    assert "CONFIG_USE_APK=n" in modern
+    assert "CONFIG_PACKAGE_gpio-button-hotplug" not in modern
+    assert "CONFIG_PACKAGE_kmod-" not in modern
+    assert "CONFIG_TARGET_DEVICE_" not in modern
+    assert prepare(modern, "modern") == modern
+
+    legacy = prepare(sample.replace("CONFIG_PACKAGE_ffmpeg=y", "CONFIG_PACKAGE_ffmpeg-custom=y"), "legacy")
+    assert "CONFIG_PACKAGE_ffmpeg-custom=y" in legacy
+    assert "CONFIG_PACKAGE_ffprobe-custom=y" in legacy
+    assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
+    assert "CONFIG_PACKAGE_ffmpeg=y" not in legacy
+    assert prepare(legacy, "legacy") == legacy
+    print("PASS: package-only config removes device/kernel packages and preserves target + FFmpeg selections")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--variant", choices=("modern", "legacy"))
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.self_test:
+            self_test()
+            return 0
+        if args.config is None or args.variant is None:
+            parser.error("--config and --variant are required unless --self-test is used")
+        original = args.config.read_text(encoding="utf-8")
+        result = prepare(original, args.variant)
+        args.config.write_text(result, encoding="utf-8")
+        print(f"Prepared {args.variant} FFmpeg package-only configuration: {args.config}")
+        return 0
+    except Exception as exc:
+        print(f"FFmpeg package config preparation failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
