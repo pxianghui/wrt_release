@@ -16,6 +16,7 @@ ROOT_PACKAGES = {
     "modern": ("ffmpeg", "ffprobe", "libffmpeg"),
     "legacy": ("ffmpeg-custom", "ffprobe-custom", "libffmpeg-custom"),
 }
+BASE_RUNTIME = ("libc", "libgcc")
 REQUIRED_SUPPORT = ("libopus", "lame-lib")
 PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
 DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
@@ -26,7 +27,6 @@ def prepare(text: str, variant: str) -> str:
         raise ValueError(f"unsupported FFmpeg package variant: {variant}")
 
     kept: list[str] = []
-    retained_support: dict[str, str] = {}
     for line in text.splitlines():
         if DEVICE_PROFILE_LINE.match(line):
             continue
@@ -34,16 +34,16 @@ def prepare(text: str, variant: str) -> str:
         match = PACKAGE_LINE.match(line)
         if match:
             package = match.group(1)
-            if package in REQUIRED_SUPPORT and line.startswith("CONFIG_PACKAGE_"):
-                retained_support[package] = line
             continue
 
         kept.append(line)
 
-    # The CLI/root packages and the external audio libraries are the only
-    # package selections needed for this package-only build. Their transitive
-    # dependencies remain resolved by OpenWrt package metadata.
+    # Keep the target runtime providers selected. The normal device profile
+    # includes libc and libgcc in DEFAULT_PACKAGES; stripping every
+    # CONFIG_PACKAGE_* line would otherwise make shared-library dependency
+    # checks fail before FFmpeg is reached.
     package_lines = [f"CONFIG_PACKAGE_{name}=y" for name in ROOT_PACKAGES[variant]]
+    package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in BASE_RUNTIME)
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in REQUIRED_SUPPORT)
 
     result = "\n".join(kept).rstrip()
@@ -101,6 +101,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_ffmpeg=y" in modern
     assert "CONFIG_PACKAGE_ffprobe=y" in modern
     assert "CONFIG_PACKAGE_libffmpeg=y" in modern
+    assert "CONFIG_PACKAGE_libc=y" in modern
+    assert "CONFIG_PACKAGE_libgcc=y" in modern
     assert "CONFIG_PACKAGE_libopus=y" in modern
     assert "CONFIG_PACKAGE_lame-lib=y" in modern
     assert "CONFIG_FFMPEG_ENCODER_aac=y" in modern
@@ -117,9 +119,11 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_ffmpeg-custom=y" in legacy
     assert "CONFIG_PACKAGE_ffprobe-custom=y" in legacy
     assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
+    assert "CONFIG_PACKAGE_libc=y" in legacy
+    assert "CONFIG_PACKAGE_libgcc=y" in legacy
     assert "CONFIG_PACKAGE_ffmpeg=y" not in legacy
     assert prepare(legacy, "legacy") == legacy
-    print("PASS: package-only config removes device/kernel packages and preserves target + FFmpeg selections")
+    print("PASS: package-only config removes device/kernel packages and preserves target, FFmpeg, libc and libgcc selections")
 
 
 def main() -> int:
