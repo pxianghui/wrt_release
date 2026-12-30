@@ -109,6 +109,10 @@ jobs:
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" --self-test
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" \
             --config .config --variant "$FFMPEG_PACKAGE_VARIANT"
+          grep -qx '# CONFIG_FFMPEG_LIBDAV1D is not set' .config || {
+            echo "::error::libdav1d must be disabled for the lean audio/remux FFmpeg profile"
+            exit 1
+          }
           mkdir -p "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
           cp .config "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT/package-only.config"
 
