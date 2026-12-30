@@ -2,3 +2,4 @@ Second one-time trigger: FFmpeg and FFprobe package selections corrected; compil
 Third validation trigger: bzip2 target corrected to package/utils/bzip2/compile; package-only build only, no firmware image.
 Fourth validation trigger: re-enable ffmpeg/ffprobe after --disable-everything; isolate package-only config from firmware/kernel selections; upload partial IPKs for audit. No firmware image build.
 Fifth repair trigger: retain libc/libgcc runtime providers and build package/libs/toolchain before codec dependencies. Package-only; no firmware image build.
+Sixth validation trigger: disable default-on libdav1d AV1 software decoder, which is outside audio/remux scope and fails pkg-config without dav1d. Package-only; no firmware image build.
