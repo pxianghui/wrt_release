@@ -43,6 +43,11 @@ def enable_remux_support(makefile: str, anchor: str, indent: str) -> str:
     # the whole file is unsafe: the mini variant contains some of these flags
     # even though the default/custom variant is the one actually being built.
     options = (
+        # These program flags must follow --disable-everything in the active
+        # manual-component block. The upstream recipe enables them earlier,
+        # but that is overridden when component selection is enabled.
+        "--enable-ffmpeg",
+        "--enable-ffprobe",
         "--enable-swresample",
         "--disable-avdevice",
         "--disable-avfilter",
@@ -160,6 +165,7 @@ def self_test() -> None:
         "modern": (
             "FFMPEG_ENCODERS:= \\\n\tac3 \\\n\tpcm_s16le \\\n\n"
             "FFMPEG_MUXERS:= \\\n\tmp4 \\\n\tmp3 \\\n\n"
+            "FFMPEG_CONFIGURE+= \\\n\t--enable-ffmpeg \\\n\t--enable-ffprobe \\\n\t--disable-everything \\\n"
             "$(call FFMPEG_ENABLE_IF,protocol,$(FFMPEG_PROTOCOLS),CONFIG_FFMPEG_PROTOCOL) \\\n"
             "\t$(if $(CONFIG_FFMPEG_TLS_NONE),,--enable-protocol=tls) \\\n",
             "config FFMPEG_SELECT_COMPONENTS\n\n"
@@ -169,6 +175,8 @@ def self_test() -> None:
              "config FFMPEG_ENCODER_flac", "config FFMPEG_MUXER_aac",
              "config FFMPEG_MUXER_flac", "config FFMPEG_MUXER_wav",
              "config FFMPEG_MUXER_matroska", "config FFMPEG_MUXER_webm",
+             "--enable-ffmpeg", "--enable-ffprobe",
+             "--enable-ffmpeg", "--enable-ffprobe",
              "--enable-swresample", "--disable-avdevice", "--disable-avfilter", "--disable-swscale",
              "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
              "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb"),
@@ -177,6 +185,7 @@ def self_test() -> None:
             "FFMPEG_CUSTOM_ENCODERS:= \\\n\tac3 \\\n\tpcm_s16le \\\n\n"
             "FFMPEG_CUSTOM_MUXERS:= \\\n\tmp4 \\\n\tmp3 \\\n\n"
             "FFMPEG_CUSTOM_PARSERS:= \\\n\taac \\\n\tmpegaudio \\\n\n"
+            "FFMPEG_CONFIGURE+= \\\n\t--enable-ffmpeg \\\n\t--enable-ffprobe \\\n\t--disable-everything \\\n"
             "$(call FFMPEG_ENABLE,protocol,$(FFMPEG_CUSTOM_PROTOCOLS),CONFIG_FFMPEG_CUSTOM_PROTOCOL) \\\n\n",
             "if PACKAGE_libffmpeg-custom\nconfig FFMPEG_CUSTOM_PROGRAMS\n\n"
             "config FFMPEG_CUSTOM_ENCODER_ac3\n\tbool \"AC3\"\n\n"
@@ -224,6 +233,12 @@ def self_test() -> None:
             if first_ci != (folder / "Config.in").read_text(encoding="utf-8"):
                 raise AssertionError(f"{name}: Config.in patch is not idempotent")
             combined = first_mk + first_ci
+            disable_pos = first_mk.find("--disable-everything")
+            if disable_pos < 0:
+                raise AssertionError(f"{name}: fixture must disable unselected components")
+            for program in ("--enable-ffmpeg", "--enable-ffprobe"):
+                if first_mk.rfind(program) <= disable_pos:
+                    raise AssertionError(f"{name}: {program} must follow --disable-everything")
             if name == "legacy":
                 for forbidden in ("lib{avcodec,avdevice,avformat,avutil}", "lib{avfilter,swresample}", "libavfilter"):
                     if forbidden in first_mk:
