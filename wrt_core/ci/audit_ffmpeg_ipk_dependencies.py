@@ -85,9 +85,25 @@ def dependency_groups(value: str) -> list[list[str]]:
 
 
 def read_ar_members(data: bytes) -> dict[str, bytes]:
-    if not data.startswith(b"!<arch>\n"):
-        raise ValueError("not an ar archive")
     members: dict[str, bytes] = {}
+    if not data.startswith(b"!<arch>\n"):
+        # Recent OpenWrt IPKs may be emitted as an outer tar.gz containing
+        # debian-binary, control.tar.gz and data.tar.gz. Keep support for the
+        # historical ar container below as well.
+        try:
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as outer:
+                for item in outer.getmembers():
+                    if not item.isfile():
+                        continue
+                    extracted = outer.extractfile(item)
+                    if extracted is not None:
+                        members[Path(item.name).name] = extracted.read()
+        except tarfile.TarError as exc:
+            raise ValueError("not a supported IPK archive (ar or tar.gz)") from exc
+        if members:
+            return members
+        raise ValueError("IPK archive contains no regular members")
+
     long_names = b""
     offset = 8
     while offset + 60 <= len(data):
@@ -423,7 +439,8 @@ def audit(build_root: Path, artifact_dir: Path, root_packages: list[str],
     return manifest
 
 
-def make_test_ipk(path: Path, fields: dict[str, str]) -> None:
+def make_test_ipk(path: Path, fields: dict[str, str],
+                  archive_format: str = "tar") -> None:
     control_text = "".join(f"{key}: {value}\n" for key, value in fields.items())
     control_blob = io.BytesIO()
     with tarfile.open(fileobj=control_blob, mode="w:gz") as archive:
@@ -436,6 +453,19 @@ def make_test_ipk(path: Path, fields: dict[str, str]) -> None:
         ("control.tar.gz", control_blob.getvalue()),
         ("data.tar.gz", b""),
     ]
+    if archive_format == "tar":
+        outer_blob = io.BytesIO()
+        with tarfile.open(fileobj=outer_blob, mode="w:gz") as outer:
+            for name, payload in members:
+                info = tarfile.TarInfo(f"./{name}")
+                info.size = len(payload)
+                outer.addfile(info, io.BytesIO(payload))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(outer_blob.getvalue())
+        return
+    if archive_format != "ar":
+        raise ValueError(f"unsupported test IPK archive format: {archive_format}")
+
     result = bytearray(b"!<arch>\n")
     for name, payload in members:
         name_field = (name + "/").encode().ljust(16, b" ")
@@ -469,7 +499,8 @@ def self_test() -> None:
              "Depends": "libogg"},
             {"Package": "lame-lib", "Version": "1", "Architecture": "test_arch",
              "Depends": "libpthread"},
-            {"Package": "libbz2", "Version": "1", "Architecture": "test_arch"},
+            {"Package": "libbz2-1.0", "Version": "1", "Architecture": "test_arch",
+             "Provides": "libbz2, libbz2-any, libbz2-any-1.0"},
             {"Package": "libcrypto", "Version": "1", "Architecture": "test_arch",
              "Provides": "virtual-crypto", "Depends": "libpthread"},
             {"Package": "musl-compat", "Version": "1", "Architecture": "test_arch",
@@ -477,7 +508,9 @@ def self_test() -> None:
         ]
         for fields in packages:
             name = fields["Package"]
-            make_test_ipk(feed / f"{name}_1_test_arch.ipk", fields)
+            # Exercise both the current tar.gz IPK container and historical ar.
+            archive_format = "ar" if name == "libopus" else "tar"
+            make_test_ipk(feed / f"{name}_1_test_arch.ipk", fields, archive_format)
         (feed / "Packages").write_text(
             "Package: libc\nVersion: 1\nArchitecture: test_arch\n\n"
             "Package: libogg\nVersion: 1\nArchitecture: test_arch\n\n"
@@ -488,6 +521,7 @@ def self_test() -> None:
         assert "libcrypto" in manifest["included_ipks"], "Provides lookup failed"
         assert "musl-compat" in manifest["included_ipks"], "IPK virtual alternative was not preferred"
         assert "libopus" in manifest["included_ipks"], "direct/transitive IPK missing"
+        assert "libbz2-1.0" in manifest["included_ipks"], "versioned bzip2 provider was not resolved"
         assert set(manifest["metadata_only_packages"]) == {"libc", "libogg", "libpthread"}
         assert manifest["unresolved_dependencies"] == ["unlisted-runtime"]
         assert manifest["status"] == "PARTIAL"
