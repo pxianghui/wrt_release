@@ -17,10 +17,10 @@ ROOT_PACKAGES = {
     "legacy": ("ffmpeg-custom", "ffprobe-custom", "libffmpeg-custom"),
 }
 BASE_RUNTIME = ("libc", "libgcc")
-REQUIRED_SUPPORT = ("libopus", "lame-lib")
+REQUIRED_SUPPORT = ("libopus", "lame-lib", "zlib", "libbz2")
 PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
 FFMPEG_OPTION_LINE = re.compile(r"^(?:# )?CONFIG_FFMPEG_LIBDAV1D(?:=.*| is not set)$")
-DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
+DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")\nDEFAULT_PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_DEFAULT_(?!TARGET_)[A-Za-z0-9_+.-]+(?:=.*| is not set)$)
 
 
 def prepare(text: str, variant: str) -> str:
@@ -33,7 +33,7 @@ def prepare(text: str, variant: str) -> str:
         # encoding and container remuxing, so omit AV1 software decoding.
         if FFMPEG_OPTION_LINE.match(line):
             continue
-        if DEVICE_PROFILE_LINE.match(line):
+        if DEVICE_PROFILE_LINE.match(line) or DEFAULT_PACKAGE_LINE.match(line):
             continue
 
         match = PACKAGE_LINE.match(line)
@@ -46,7 +46,9 @@ def prepare(text: str, variant: str) -> str:
     # Keep the target runtime providers selected. The normal device profile
     # includes libc and libgcc in DEFAULT_PACKAGES; stripping every
     # CONFIG_PACKAGE_* line would otherwise make shared-library dependency
-    # checks fail before FFmpeg is reached.
+    # checks fail before FFmpeg is reached. Device package sets also appear
+    # as CONFIG_DEFAULT_<package>; remove those to avoid dragging kernel and
+    # firmware packages into this isolated package-only build.
     package_lines = [f"CONFIG_PACKAGE_{name}=y" for name in ROOT_PACKAGES[variant]]
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in BASE_RUNTIME)
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in REQUIRED_SUPPORT)
@@ -91,6 +93,10 @@ CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y
 CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01="gpio-button-hotplug kmod-ath11k"
 CONFIG_TARGET_ROOTFS_PARTSIZE=256
 CONFIG_USE_APK=n
+CONFIG_DEFAULT_kmod-ath11k=y
+CONFIG_DEFAULT_gpio-button-hotplug=y
+CONFIG_DEFAULT_TARGET_OPTIMIZATION="-Os -pipe -mcpu=cortex-a53"
+CONFIG_DEFAULT_TARGET_qualcommax_ipq60xx=y
 CONFIG_FFMPEG_PROGRAMS=y
 CONFIG_FFMPEG_ENCODER_aac=y
 CONFIG_FFMPEG_MUXER_matroska=y
@@ -112,14 +118,21 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_libgcc=y" in modern
     assert "CONFIG_PACKAGE_libopus=y" in modern
     assert "CONFIG_PACKAGE_lame-lib=y" in modern
+    assert "CONFIG_PACKAGE_zlib=y" in modern
+    assert "CONFIG_PACKAGE_libbz2=y" in modern
     assert "CONFIG_FFMPEG_ENCODER_aac=y" in modern
     assert "CONFIG_FFMPEG_MUXER_matroska=y" in modern
     assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in modern
     assert "CONFIG_FFMPEG_LIBDAV1D=y" not in modern
     assert "CONFIG_TARGET_ROOTFS_PARTSIZE=256" in modern
     assert "CONFIG_USE_APK=n" in modern
+    assert "CONFIG_DEFAULT_kmod-ath11k" not in modern
+    assert "CONFIG_DEFAULT_gpio-button-hotplug" not in modern
+    assert 'CONFIG_DEFAULT_TARGET_OPTIMIZATION="-Os -pipe -mcpu=cortex-a53"' in modern
+    assert "CONFIG_DEFAULT_TARGET_qualcommax_ipq60xx=y" in modern
     assert "CONFIG_PACKAGE_gpio-button-hotplug" not in modern
     assert "CONFIG_PACKAGE_kmod-" not in modern
+    assert "CONFIG_DEFAULT_kmod-" not in modern
     assert "CONFIG_TARGET_DEVICE_" not in modern
     assert prepare(modern, "modern") == modern
 
@@ -130,11 +143,13 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
     assert "CONFIG_PACKAGE_libc=y" in legacy
     assert "CONFIG_PACKAGE_libgcc=y" in legacy
+    assert "CONFIG_PACKAGE_zlib=y" in legacy
+    assert "CONFIG_PACKAGE_libbz2=y" in legacy
     assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in legacy
     assert "CONFIG_FFMPEG_LIBDAV1D=y" not in legacy
     assert "CONFIG_PACKAGE_ffmpeg=y" not in legacy
     assert prepare(legacy, "legacy") == legacy
-    print("PASS: package-only config removes device/kernel packages and preserves target, FFmpeg, libc and libgcc selections")
+    print("PASS: package-only config removes device/default kernel packages and preserves target, FFmpeg, runtime and zlib/bzip2 package selections")
 
 
 def main() -> int:
