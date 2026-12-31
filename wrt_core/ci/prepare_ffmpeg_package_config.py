@@ -21,7 +21,7 @@ REQUIRED_SUPPORT = ("libopus", "lame-lib", "zlib", "libbz2")
 PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
 FFMPEG_OPTION_LINE = re.compile(r"^(?:# )?CONFIG_FFMPEG_LIBDAV1D(?:=.*| is not set)$")
 DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
-DEFAULT_PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_DEFAULT_(?!TARGET_)[A-Za-z0-9_+.-]+(?:=.*| is not set)$)
+DEFAULT_PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_DEFAULT_(?!TARGET_)[A-Za-z0-9_+.-]+(?:=.*| is not set)$")
 
 
 def prepare(text: str, variant: str) -> str:
