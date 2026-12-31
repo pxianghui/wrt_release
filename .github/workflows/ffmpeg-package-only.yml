@@ -107,6 +107,7 @@ jobs:
             *) echo "::error::unknown FFmpeg package variant: $SELECTED_VARIANT"; exit 1 ;;
           esac
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" --self-test
+          python3 "$GITHUB_WORKSPACE/wrt_core/ci/audit_ffmpeg_ipk_dependencies.py" --self-test
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" \
             --config .config --variant "$FFMPEG_PACKAGE_VARIANT"
           grep -qx '# CONFIG_FFMPEG_LIBDAV1D is not set' .config || {
@@ -154,9 +155,17 @@ jobs:
             package/feeds/packages/lame/compile
 
           # Require runtime IPKs, not only staged development libraries.
-          for package in zlib libbz2 libopus lame-lib; do
-            if ! find bin/packages -type f -name "${package}_*.ipk" -print -quit | grep -q .; then
-              echo "::error::required runtime package IPK was not produced: ${package}"
+          # bzip2 exposes the Kconfig symbol "libbz2", but its emitted
+          # runtime package is ABI-versioned as "libbz2-1.0".
+          required_runtime_ipk_patterns=(
+            'zlib_*.ipk'
+            'libbz2-1.0_*.ipk'
+            'libopus_*.ipk'
+            'lame-lib_*.ipk'
+          )
+          for pattern in "${required_runtime_ipk_patterns[@]}"; do
+            if ! find bin/packages -type f -name "$pattern" -print -quit | grep -q .; then
+              echo "::error::required runtime package IPK was not produced (pattern: $pattern)"
               exit 1
             fi
           done
@@ -193,7 +202,7 @@ jobs:
             --required-package libopus
             --required-package lame-lib
             --required-package zlib
-            --required-package libbz2
+            --required-package libbz2-1.0
           )
           if [[ "$FFMPEG_VARIANT" == "modern" ]]; then
             args+=(--root-package ffmpeg --root-package ffprobe --root-package libffmpeg)
