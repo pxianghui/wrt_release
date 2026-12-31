@@ -4,3 +4,4 @@ Fourth validation trigger: re-enable ffmpeg/ffprobe after --disable-everything; 
 Fifth repair trigger: retain libc/libgcc runtime providers and build package/libs/toolchain before codec dependencies. Package-only; no firmware image build.
 Sixth validation trigger: disable default-on libdav1d AV1 software decoder, which is outside audio/remux scope and fails pkg-config without dav1d. Package-only; no firmware image build.
 Seventh validation trigger: include zlib/libbz2 runtime IPKs, strip CONFIG_DEFAULT device-package selections while preserving target CPU settings, and require dependency IPKs before FFmpeg. Package-only; no firmware image build.
+Eighth validation trigger: fix unterminated DEFAULT_PACKAGE_LINE regex in both package-only helpers; rerun Python helper self-test before any toolchain or FFmpeg compilation. Package-only, no firmware image build.
