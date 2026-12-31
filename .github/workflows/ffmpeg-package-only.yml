@@ -192,6 +192,8 @@ jobs:
             --artifact-dir "$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
             --required-package libopus
             --required-package lame-lib
+            --required-package zlib
+            --required-package libbz2
           )
           if [[ "$FFMPEG_VARIANT" == "modern" ]]; then
             args+=(--root-package ffmpeg --root-package ffprobe --root-package libffmpeg)
