@@ -176,7 +176,7 @@ jobs:
             'libpthread_*.ipk'
           )
           for pattern in "${required_runtime_ipk_patterns[@]}"; do
-            if ! find bin/packages -type f -name "$pattern" -print -quit | grep -q .; then
+            if ! find bin -type f -name "$pattern" -print -quit | grep -q .; then
               echo "::error::required runtime package IPK was not produced (pattern: $pattern)"
               exit 1
             fi
@@ -191,7 +191,7 @@ jobs:
             required_ffmpeg_packages=(ffmpeg ffprobe libffmpeg)
           fi
           for package in "${required_ffmpeg_packages[@]}"; do
-            if ! find bin/packages -type f -name "${package}_*.ipk" -print -quit | grep -q .; then
+            if ! find bin -type f -name "${package}_*.ipk" -print -quit | grep -q .; then
               echo "::error::required FFmpeg IPK was not produced: ${package}"
               exit 1
             fi
@@ -212,8 +212,11 @@ jobs:
           if [[ -f .config ]]; then
             cp .config "$destination/package-only.config"
           fi
-          if [[ -d bin/packages ]]; then
-            find bin/packages -type f -name '*.ipk' -exec cp --parents {} "$destination/ipks/" \;
+          # Toolchain runtime IPKs (libatomic1/libpthread) are emitted under
+          # bin/targets/<target>/<subtarget>/packages, while feed IPKs live in
+          # bin/packages. Collect both trees so standalone artifacts are complete.
+          if [[ -d bin ]]; then
+            find bin -type f -name '*.ipk' -exec cp --parents {} "$destination/ipks/" \;
           fi
           count=$(find "$destination/ipks" -type f -name '*.ipk' | wc -l)
           echo "Collected $count IPK files, including any partial package outputs."
