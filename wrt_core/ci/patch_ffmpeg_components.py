@@ -192,7 +192,7 @@ def self_test() -> None:
              "--enable-avfilter", "--enable-swresample", "--disable-avdevice", "--disable-swscale",
              "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
              "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb",
-             "lib{avcodec,avfilter,avformat,avutil}", "libswresample"),
+             "lib{avcodec,avfilter,avformat,avutil}", "lib{avfilter,swresample}"),
         ),
     }
     with tempfile.TemporaryDirectory(prefix="ffmpeg-patch-test-") as temp:
