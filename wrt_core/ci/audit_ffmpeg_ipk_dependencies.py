@@ -525,8 +525,25 @@ def self_test() -> None:
         assert set(manifest["metadata_only_packages"]) == {"libc", "libogg", "libpthread"}
         assert manifest["unresolved_dependencies"] == ["unlisted-runtime"]
         assert manifest["status"] == "PARTIAL"
+        try:
+            require_complete(manifest)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("strict audit must reject PARTIAL dependency closures")
         assert (Path(temp) / "artifacts" / "dependency-graph.tsv").is_file()
     print("PASS: IPK dependency traversal, alternatives, Provides, metadata-only and unresolved cases")
+
+
+def require_complete(manifest: dict[str, Any]) -> None:
+    """Fail CI when any runtime dependency lacks an IPK in the artifact."""
+    if manifest.get("status") != "COMPLETE":
+        unresolved = manifest.get("unresolved_dependencies", [])
+        metadata_only = manifest.get("metadata_only_packages", [])
+        raise RuntimeError(
+            "dependency closure is not complete; "
+            f"unresolved={unresolved}, metadata_only={metadata_only}"
+        )
 
 
 def main() -> int:
@@ -540,6 +557,8 @@ def main() -> int:
     parser.add_argument("--required-package", action="append", default=[],
                         help="Additional support IPK that must be included; repeatable")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--require-complete", action="store_true",
+                        help="fail unless every transitive dependency resolves to an IPK in the artifact")
     args = parser.parse_args()
     try:
         if args.self_test:
@@ -547,8 +566,10 @@ def main() -> int:
         else:
             if not args.build_root or not args.artifact_dir or not args.root_package:
                 parser.error("--build-root, --artifact-dir and at least one --root-package are required")
-            audit(args.build_root, args.artifact_dir,
-                  args.root_package, args.required_package)
+            manifest = audit(args.build_root, args.artifact_dir,
+                             args.root_package, args.required_package)
+            if args.require_complete:
+                require_complete(manifest)
     except Exception as exc:
         print(f"FFmpeg dependency audit failed: {exc}")
         return 1
