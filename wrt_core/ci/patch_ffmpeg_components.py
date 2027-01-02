@@ -244,8 +244,8 @@ def self_test() -> None:
                 for required in (
                     "lib{avcodec,avfilter,avformat,avutil}",
                     "lib{avfilter,swresample}",
+                    "lib{avfilter,swresample}.so.*",
                     "libavfilter.so.*",
-                    "libswresample.so.*",
                 ):
                     if required not in first_mk:
                         raise AssertionError(f"legacy: required CLI/audio library install rule missing: {required}")
