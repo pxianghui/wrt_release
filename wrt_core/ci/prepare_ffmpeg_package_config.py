@@ -22,6 +22,8 @@ PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is 
 FFMPEG_OPTION_LINE = re.compile(r"^(?:# )?CONFIG_FFMPEG_LIBDAV1D(?:=.*| is not set)$")
 DEVICE_PROFILE_LINE = re.compile(r"^CONFIG_TARGET_DEVICE_(?:PACKAGES_)?[A-Za-z0-9_+.-]+=")
 DEFAULT_PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_DEFAULT_(?!TARGET_)[A-Za-z0-9_+.-]+(?:=.*| is not set)$")
+MODULE_DEFAULT_LINE = re.compile(r"^(?:# )?CONFIG_MODULE_DEFAULT_[A-Za-z0-9_+.-]+(?:=.*| is not set)$")
+TARGET_IMAGE_MODE_LINE = re.compile(r"^(?:# )?CONFIG_TARGET_(?:MULTI_PROFILE|PER_DEVICE_ROOTFS)(?:=.*| is not set)$")
 
 
 def prepare(text: str, variant: str) -> str:
@@ -34,7 +36,12 @@ def prepare(text: str, variant: str) -> str:
         # encoding and container remuxing, so omit AV1 software decoding.
         if FFMPEG_OPTION_LINE.match(line):
             continue
-        if DEVICE_PROFILE_LINE.match(line) or DEFAULT_PACKAGE_LINE.match(line):
+        if (
+            DEVICE_PROFILE_LINE.match(line)
+            or DEFAULT_PACKAGE_LINE.match(line)
+            or MODULE_DEFAULT_LINE.match(line)
+            or TARGET_IMAGE_MODE_LINE.match(line)
+        ):
             continue
 
         match = PACKAGE_LINE.match(line)
@@ -53,7 +60,11 @@ def prepare(text: str, variant: str) -> str:
     package_lines = [f"CONFIG_PACKAGE_{name}=y" for name in ROOT_PACKAGES[variant]]
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in BASE_RUNTIME)
     package_lines.extend(f"CONFIG_PACKAGE_{name}=y" for name in REQUIRED_SUPPORT)
-    package_lines.append("# CONFIG_FFMPEG_LIBDAV1D is not set")
+    package_lines.extend((
+        "# CONFIG_TARGET_MULTI_PROFILE is not set",
+        "# CONFIG_TARGET_PER_DEVICE_ROOTFS is not set",
+        "# CONFIG_FFMPEG_LIBDAV1D is not set",
+    ))
 
     result = "\n".join(kept).rstrip()
     if result:
@@ -78,7 +89,10 @@ def prepare(text: str, variant: str) -> str:
     forbidden = (
         "CONFIG_PACKAGE_gpio-button-hotplug=",
         "CONFIG_PACKAGE_kmod-",
+        "CONFIG_MODULE_DEFAULT_",
         "CONFIG_TARGET_DEVICE_",
+        "CONFIG_TARGET_MULTI_PROFILE=y",
+        "CONFIG_TARGET_PER_DEVICE_ROOTFS=y",
     )
     for prefix in forbidden:
         if any(line.startswith(prefix) for line in result.splitlines()):
@@ -98,6 +112,11 @@ CONFIG_DEFAULT_kmod-ath11k=y
 CONFIG_DEFAULT_gpio-button-hotplug=y
 CONFIG_DEFAULT_TARGET_OPTIMIZATION="-Os -pipe -mcpu=cortex-a53"
 CONFIG_DEFAULT_TARGET_qualcommax_ipq60xx=y
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+CONFIG_MODULE_DEFAULT_kmod-ath11k=y
+CONFIG_MODULE_DEFAULT_kmod-gpio-button-hotplug=y
+CONFIG_MODULE_DEFAULT_libustream-openssl=y
 CONFIG_FFMPEG_PROGRAMS=y
 CONFIG_FFMPEG_ENCODER_aac=y
 CONFIG_FFMPEG_MUXER_matroska=y
@@ -134,6 +153,11 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_gpio-button-hotplug" not in modern
     assert "CONFIG_PACKAGE_kmod-" not in modern
     assert "CONFIG_DEFAULT_kmod-" not in modern
+    assert "CONFIG_MODULE_DEFAULT_" not in modern
+    assert "CONFIG_TARGET_MULTI_PROFILE=y" not in modern
+    assert "CONFIG_TARGET_PER_DEVICE_ROOTFS=y" not in modern
+    assert "# CONFIG_TARGET_MULTI_PROFILE is not set" in modern
+    assert "# CONFIG_TARGET_PER_DEVICE_ROOTFS is not set" in modern
     assert "CONFIG_TARGET_DEVICE_" not in modern
     assert prepare(modern, "modern") == modern
 
@@ -149,8 +173,10 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in legacy
     assert "CONFIG_FFMPEG_LIBDAV1D=y" not in legacy
     assert "CONFIG_PACKAGE_ffmpeg=y" not in legacy
+    assert "CONFIG_MODULE_DEFAULT_" not in legacy
+    assert "# CONFIG_TARGET_PER_DEVICE_ROOTFS is not set" in legacy
     assert prepare(legacy, "legacy") == legacy
-    print("PASS: package-only config removes device/default kernel packages and preserves target, FFmpeg, runtime and zlib/bzip2 package selections")
+    print("PASS: package-only config removes device/module defaults, disables multi-profile rootfs modes and preserves IPQ60xx target, FFmpeg and runtime selections")
 
 
 def main() -> int:
