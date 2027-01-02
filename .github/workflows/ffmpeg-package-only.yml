@@ -172,6 +172,8 @@ jobs:
             'libbz2-1.0_*.ipk'
             'libopus_*.ipk'
             'lame-lib_*.ipk'
+            'libatomic1_*.ipk'
+            'libpthread_*.ipk'
           )
           for pattern in "${required_runtime_ipk_patterns[@]}"; do
             if ! find bin/packages -type f -name "$pattern" -print -quit | grep -q .; then
@@ -228,7 +230,10 @@ jobs:
             --required-package lame-lib
             --required-package zlib
             --required-package libbz2-1.0
+            --required-package libatomic1
+            --required-package libpthread
           )
+          args+=(--require-complete)
           if [[ "$FFMPEG_VARIANT" == "modern" ]]; then
             args+=(--root-package ffmpeg --root-package ffprobe --root-package libffmpeg)
           else
