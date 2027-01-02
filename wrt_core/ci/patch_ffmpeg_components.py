@@ -116,12 +116,12 @@ def patch_feed(feed_dir: Path) -> str:
     if "config FFMPEG_SELECT_COMPONENTS" in ci and "FFMPEG_ENCODERS:=" in mk:
         mode = "modern-master"
         mk = add_list_items(mk, "FFMPEG_ENCODERS", ("aac", "flac"))
-        mk = add_list_items(mk, "FFMPEG_MUXERS", ("aac", "flac", "matroska", "wav", "webm"))
+        mk = add_list_items(mk, "FFMPEG_MUXERS", ("adts", "flac", "matroska", "wav", "webm"))
         ci = add_config_entries(ci, "FFMPEG_ENCODER_ac3",
                                 (("FFMPEG_ENCODER_aac", "AAC (native)"),
                                  ("FFMPEG_ENCODER_flac", "FLAC (native)")))
         ci = add_config_entries(ci, "FFMPEG_MUXER_mp3",
-                                (("FFMPEG_MUXER_aac", "AAC raw stream"),
+                                (("FFMPEG_MUXER_adts", "AAC ADTS stream"),
                                  ("FFMPEG_MUXER_flac", "FLAC"),
                                  ("FFMPEG_MUXER_matroska", "Matroska (MKV)"),
                                  ("FFMPEG_MUXER_wav", "WAV"),
@@ -131,13 +131,13 @@ def patch_feed(feed_dir: Path) -> str:
     elif "config FFMPEG_CUSTOM_PROGRAMS" in ci and "FFMPEG_CUSTOM_ENCODERS:=" in mk:
         mode = "legacy-openwrt-25.12"
         mk = add_list_items(mk, "FFMPEG_CUSTOM_ENCODERS", ("aac", "flac"))
-        mk = add_list_items(mk, "FFMPEG_CUSTOM_MUXERS", ("aac", "flac", "matroska", "wav", "webm"))
+        mk = add_list_items(mk, "FFMPEG_CUSTOM_MUXERS", ("adts", "flac", "matroska", "wav", "webm"))
         mk = add_list_items(mk, "FFMPEG_CUSTOM_PARSERS", ("opus",))
         ci = add_config_entries(ci, "FFMPEG_CUSTOM_ENCODER_ac3",
                                 (("FFMPEG_CUSTOM_ENCODER_aac", "AAC (native)"),
                                  ("FFMPEG_CUSTOM_ENCODER_flac", "FLAC (native)")))
         ci = add_config_entries(ci, "FFMPEG_CUSTOM_MUXER_mp3",
-                                (("FFMPEG_CUSTOM_MUXER_aac", "AAC raw stream"),
+                                (("FFMPEG_CUSTOM_MUXER_adts", "AAC ADTS stream"),
                                  ("FFMPEG_CUSTOM_MUXER_flac", "FLAC"),
                                  ("FFMPEG_CUSTOM_MUXER_matroska", "Matroska (MKV)"),
                                  ("FFMPEG_CUSTOM_MUXER_wav", "WAV"),
@@ -165,8 +165,8 @@ def self_test() -> None:
             "config FFMPEG_SELECT_COMPONENTS\n\n"
             "config FFMPEG_ENCODER_ac3\n\tbool \"AC3\"\n\n"
             "config FFMPEG_MUXER_mp3\n\tbool \"MP3\"\n",
-            ("aac", "flac", "matroska", "webm", "wav", "config FFMPEG_ENCODER_aac",
-             "config FFMPEG_ENCODER_flac", "config FFMPEG_MUXER_aac",
+            ("adts", "flac", "matroska", "webm", "wav", "config FFMPEG_ENCODER_aac",
+             "config FFMPEG_ENCODER_flac", "config FFMPEG_MUXER_adts",
              "config FFMPEG_MUXER_flac", "config FFMPEG_MUXER_wav",
              "config FFMPEG_MUXER_matroska", "config FFMPEG_MUXER_webm",
              "--enable-ffmpeg", "--enable-ffprobe",
@@ -186,7 +186,7 @@ def self_test() -> None:
             "config FFMPEG_CUSTOM_MUXER_mp3\n\tbool \"MP3\"\n",
             ("aac", "flac", "matroska", "webm", "wav", "opus",
              "config FFMPEG_CUSTOM_ENCODER_aac", "config FFMPEG_CUSTOM_ENCODER_flac",
-             "config FFMPEG_CUSTOM_MUXER_aac", "config FFMPEG_CUSTOM_MUXER_flac",
+             "config FFMPEG_CUSTOM_MUXER_adts", "config FFMPEG_CUSTOM_MUXER_flac",
              "config FFMPEG_CUSTOM_MUXER_wav", "config FFMPEG_CUSTOM_MUXER_matroska",
              "config FFMPEG_CUSTOM_MUXER_webm",
              "--enable-avfilter", "--enable-swresample", "--disable-avdevice", "--disable-swscale",
