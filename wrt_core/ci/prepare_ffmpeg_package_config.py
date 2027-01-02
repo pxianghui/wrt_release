@@ -16,7 +16,7 @@ ROOT_PACKAGES = {
     "modern": ("ffmpeg", "ffprobe", "libffmpeg"),
     "legacy": ("ffmpeg-custom", "ffprobe-custom", "libffmpeg-custom"),
 }
-BASE_RUNTIME = ("libc", "libgcc")
+BASE_RUNTIME = ("libc", "libgcc", "libatomic", "libpthread")
 REQUIRED_SUPPORT = ("libopus", "lame-lib", "zlib", "libbz2")
 PACKAGE_LINE = re.compile(r"^(?:# )?CONFIG_PACKAGE_([A-Za-z0-9_+.-]+)(?:=.*| is not set)$")
 FFMPEG_OPTION_LINE = re.compile(r"^(?:# )?CONFIG_FFMPEG_LIBDAV1D(?:=.*| is not set)$")
@@ -136,6 +136,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_libffmpeg=y" in modern
     assert "CONFIG_PACKAGE_libc=y" in modern
     assert "CONFIG_PACKAGE_libgcc=y" in modern
+    assert "CONFIG_PACKAGE_libatomic=y" in modern
+    assert "CONFIG_PACKAGE_libpthread=y" in modern
     assert "CONFIG_PACKAGE_libopus=y" in modern
     assert "CONFIG_PACKAGE_lame-lib=y" in modern
     assert "CONFIG_PACKAGE_zlib=y" in modern
@@ -168,6 +170,8 @@ CONFIG_PACKAGE_kmod-ath11k=m
     assert "CONFIG_PACKAGE_libffmpeg-custom=y" in legacy
     assert "CONFIG_PACKAGE_libc=y" in legacy
     assert "CONFIG_PACKAGE_libgcc=y" in legacy
+    assert "CONFIG_PACKAGE_libatomic=y" in legacy
+    assert "CONFIG_PACKAGE_libpthread=y" in legacy
     assert "CONFIG_PACKAGE_zlib=y" in legacy
     assert "CONFIG_PACKAGE_libbz2=y" in legacy
     assert "# CONFIG_FFMPEG_LIBDAV1D is not set" in legacy
