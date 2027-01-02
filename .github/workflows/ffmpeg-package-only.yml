@@ -200,6 +200,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ ! -d ./wrt ]]; then
+            echo "Source checkout is unavailable; skipping partial build artifact collection."
+            exit 0
+          fi
           cd ./wrt
           destination="$GITHUB_WORKSPACE/artifacts/$SELECTED_VARIANT"
           mkdir -p "$destination/ipks"
