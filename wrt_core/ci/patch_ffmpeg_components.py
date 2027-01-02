@@ -43,14 +43,14 @@ def enable_remux_support(makefile: str, anchor: str, indent: str) -> str:
     # the whole file is unsafe: the mini variant contains some of these flags
     # even though the default/custom variant is the one actually being built.
     options = (
-        # These program flags must follow --disable-everything in the active
-        # manual-component block. The upstream recipe enables them earlier,
-        # but that is overridden when component selection is enabled.
+        # The ffmpeg CLI requires avfilter. Enabling the library lets
+        # configure select the filters required by the program; unselected
+        # filters remain disabled by --disable-everything.
+        "--enable-avfilter",
+        "--enable-swresample",
         "--enable-ffmpeg",
         "--enable-ffprobe",
-        "--enable-swresample",
         "--disable-avdevice",
-        "--disable-avfilter",
         "--disable-swscale",
         "--enable-bsf=aac_adtstoasc",
         "--enable-bsf=extract_extradata",
@@ -69,41 +69,25 @@ def enable_remux_support(makefile: str, anchor: str, indent: str) -> str:
 
 
 def patch_legacy_install_rules(makefile: str) -> str:
-    # FFmpeg 6.1.4's custom InstallDev/runtime rules assume that avdevice and
-    # avfilter are always built. The lean profile disables both, so remove
-    # those copies while keeping swresample (needed for audio conversion).
+    # FFmpeg 6.1.4's ffmpeg CLI links to libavfilter. Keep its headers,
+    # pkg-config metadata and shared/static libraries in the custom package.
+    # avdevice remains disabled for this file-based remux/audio profile.
     replacements = (
         (
             "$(PKG_INSTALL_DIR)/usr/include/lib{avcodec,avdevice,avformat,avutil}",
-            "$(PKG_INSTALL_DIR)/usr/include/lib{avcodec,avformat,avutil}",
+            "$(PKG_INSTALL_DIR)/usr/include/lib{avcodec,avfilter,avformat,avutil}",
         ),
         (
             "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avdevice,avformat,avutil}.{a,so*}",
-            "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avformat,avutil}.{a,so*}",
+            "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avfilter,avformat,avutil}.{a,so*}",
         ),
         (
             "$(PKG_INSTALL_DIR)/usr/lib/pkgconfig/lib{avcodec,avdevice,avformat,avutil}.pc",
-            "$(PKG_INSTALL_DIR)/usr/lib/pkgconfig/lib{avcodec,avformat,avutil}.pc",
+            "$(PKG_INSTALL_DIR)/usr/lib/pkgconfig/lib{avcodec,avfilter,avformat,avutil}.pc",
         ),
         (
             "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avdevice,avformat,avutil}.so.*",
-            "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avformat,avutil}.so.*",
-        ),
-        (
-            "$(PKG_INSTALL_DIR)/usr/lib/lib{avfilter,swresample}.{a,so*}",
-            "$(PKG_INSTALL_DIR)/usr/lib/libswresample.{a,so*}",
-        ),
-        (
-            "$(PKG_INSTALL_DIR)/usr/lib/lib{avfilter,swresample}.so.*",
-            "$(PKG_INSTALL_DIR)/usr/lib/libswresample.so.*",
-        ),
-        (
-            "\t$(CP) $(PKG_INSTALL_DIR)/usr/lib/libavfilter.{a,so*} $(1)/usr/lib/\n",
-            "",
-        ),
-        (
-            "\t$(CP) $(PKG_INSTALL_DIR)/usr/lib/libavfilter.so.* $(1)/usr/lib/\n",
-            "",
+            "$(PKG_INSTALL_DIR)/usr/lib/lib{avcodec,avfilter,avformat,avutil}.so.*",
         ),
     )
     for old, new in replacements:
@@ -111,6 +95,16 @@ def patch_legacy_install_rules(makefile: str) -> str:
             makefile = makefile.replace(old, new)
         elif new not in makefile:
             raise RuntimeError(f"legacy custom install rule not found: {old}")
+
+    required = (
+        "$(PKG_INSTALL_DIR)/usr/lib/lib{avfilter,swresample}.{a,so*}",
+        "$(PKG_INSTALL_DIR)/usr/lib/lib{avfilter,swresample}.so.*",
+        "$(PKG_INSTALL_DIR)/usr/lib/libavfilter.{a,so*}",
+        "$(PKG_INSTALL_DIR)/usr/lib/libavfilter.so.*",
+    )
+    for token in required:
+        if token not in makefile:
+            raise RuntimeError(f"legacy FFmpeg CLI library install rule missing: {token}")
     return makefile
 
 def patch_feed(feed_dir: Path) -> str:
@@ -177,7 +171,7 @@ def self_test() -> None:
              "config FFMPEG_MUXER_matroska", "config FFMPEG_MUXER_webm",
              "--enable-ffmpeg", "--enable-ffprobe",
              "--enable-ffmpeg", "--enable-ffprobe",
-             "--enable-swresample", "--disable-avdevice", "--disable-avfilter", "--disable-swscale",
+             "--enable-avfilter", "--enable-swresample", "--disable-avdevice", "--disable-swscale",
              "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
              "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb"),
         ),
@@ -195,7 +189,7 @@ def self_test() -> None:
              "config FFMPEG_CUSTOM_MUXER_aac", "config FFMPEG_CUSTOM_MUXER_flac",
              "config FFMPEG_CUSTOM_MUXER_wav", "config FFMPEG_CUSTOM_MUXER_matroska",
              "config FFMPEG_CUSTOM_MUXER_webm",
-             "--enable-swresample", "--disable-avdevice", "--disable-avfilter", "--disable-swscale",
+             "--enable-avfilter", "--enable-swresample", "--disable-avdevice", "--disable-swscale",
              "--enable-bsf=aac_adtstoasc", "--enable-bsf=extract_extradata",
              "--enable-bsf=h264_mp4toannexb", "--enable-bsf=hevc_mp4toannexb",
              "lib{avcodec,avformat,avutil}", "libswresample"),
@@ -236,15 +230,25 @@ def self_test() -> None:
             disable_pos = first_mk.find("--disable-everything")
             if disable_pos < 0:
                 raise AssertionError(f"{name}: fixture must disable unselected components")
-            for program in ("--enable-ffmpeg", "--enable-ffprobe"):
+            for program in ("--enable-ffmpeg", "--enable-ffprobe", "--enable-avfilter"):
                 if first_mk.rfind(program) <= disable_pos:
                     raise AssertionError(f"{name}: {program} must follow --disable-everything")
+            for forbidden in ("--disable-avdevice", "--disable-swscale"):
+                if forbidden not in first_mk:
+                    raise AssertionError(f"{name}: expected lean-profile exclusion {forbidden}")
+            if "--disable-avfilter" in first_mk:
+                raise AssertionError(f"{name}: avfilter is required by the ffmpeg CLI")
             if name == "legacy":
-                for forbidden in ("lib{avcodec,avdevice,avformat,avutil}", "lib{avfilter,swresample}", "libavfilter"):
-                    if forbidden in first_mk:
-                        raise AssertionError(f"legacy: disabled FFmpeg subsystem still copied: {forbidden}")
-                if "libswresample.so.*" not in first_mk:
-                    raise AssertionError("legacy: libswresample runtime library must remain installed")
+                if "lib{avcodec,avdevice,avformat,avutil}" in first_mk:
+                    raise AssertionError("legacy: disabled avdevice must not be copied")
+                for required in (
+                    "lib{avcodec,avfilter,avformat,avutil}",
+                    "lib{avfilter,swresample}",
+                    "libavfilter.so.*",
+                    "libswresample.so.*",
+                ):
+                    if required not in first_mk:
+                        raise AssertionError(f"legacy: required CLI/audio library install rule missing: {required}")
             for token in expected:
                 if token not in combined:
                     raise AssertionError(f"{name}: missing expected token {token!r}")
