@@ -110,6 +110,16 @@ jobs:
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/audit_ffmpeg_ipk_dependencies.py" --self-test
           python3 "$GITHUB_WORKSPACE/wrt_core/ci/prepare_ffmpeg_package_config.py" \
             --config .config --variant "$FFMPEG_PACKAGE_VARIANT"
+          for symbol in CONFIG_TARGET_MULTI_PROFILE CONFIG_TARGET_PER_DEVICE_ROOTFS; do
+            grep -qx "# $symbol is not set" .config || {
+              echo "::error::package-only configuration must disable $symbol"
+              exit 1
+            }
+          done
+          if grep -Eq '^(CONFIG_MODULE_DEFAULT_|CONFIG_TARGET_MULTI_PROFILE=y|CONFIG_TARGET_PER_DEVICE_ROOTFS=y)' .config; then
+            echo "::error::device/module defaults remain in package-only configuration"
+            exit 1
+          fi
           grep -qx '# CONFIG_FFMPEG_LIBDAV1D is not set' .config || {
             echo "::error::libdav1d must be disabled for the lean audio/remux FFmpeg profile"
             exit 1
@@ -173,6 +183,17 @@ jobs:
           # This is the only application package directory compiled in this workflow.
           build_package_group ffmpeg \
             package/feeds/packages/ffmpeg/compile
+          if [[ "$SELECTED_VARIANT" == "libwrt-25.12" ]]; then
+            required_ffmpeg_packages=(ffmpeg-custom ffprobe-custom libffmpeg-custom)
+          else
+            required_ffmpeg_packages=(ffmpeg ffprobe libffmpeg)
+          fi
+          for package in "${required_ffmpeg_packages[@]}"; do
+            if ! find bin/packages -type f -name "${package}_*.ipk" -print -quit | grep -q .; then
+              echo "::error::required FFmpeg IPK was not produced: ${package}"
+              exit 1
+            fi
+          done
 
       - name: Collect partial FFmpeg IPKs for failure analysis
         if: always()
